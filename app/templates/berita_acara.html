@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Berita Acara Akses - {{ log.site_id }} - {{ log.timestamp.strftime('%Y%m%d') }}</title>
+    <title>Berita Acara Akses - {{ log.site_id }} - {{ (log.timestamp|wib).strftime('%Y%m%d') }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -202,12 +202,12 @@
         <div class="text-center my-3">
             <h4 class="doc-title fw-bold text-uppercase mb-1" style="text-decoration: underline;">BERITA ACARA AKSES GERBANG SITE BTS</h4>
             <div class="font-monospace text-muted small">
-                Nomor: <strong>BAA/BTS/{{ log.site_id }}/{{ log.timestamp.strftime('%Y%m%d') }}/{{ '%04d'|format(log.id) }}</strong>
+                Nomor: <strong>BAA/BTS/{{ log.site_id }}/{{ (log.timestamp|wib).strftime('%Y%m%d') }}/{{ '%04d'|format(log.id) }}</strong>
             </div>
         </div>
 
         <p class="small text-muted mt-3 mb-2">
-            Pada hari ini, <strong>{{ log.timestamp.strftime('%A, %d %B %Y') }}</strong> pukul <strong>{{ log.timestamp.strftime('%H:%M:%S') }} WIB</strong>, telah tercatat dan diautentikasi aktivitas permohonan akses fisik gerbang shelter Base Transceiver Station (BTS) dengan rincian data verifikasi sebagai berikut:
+            Pada hari ini, <strong>{{ (log.timestamp|wib).strftime('%A, %d %B %Y') }}</strong> pukul <strong>{{ (log.timestamp|wib).strftime('%H:%M:%S') }} WIB</strong>, telah tercatat dan diautentikasi aktivitas permohonan akses fisik gerbang shelter Base Transceiver Station (BTS) dengan rincian data verifikasi sebagai berikut:
         </p>
 
         <!-- BAGIAN I: DATA LOKASI -->
@@ -357,7 +357,7 @@
         <div class="row align-items-center mt-2 mb-3">
             <div class="col-sm-5 text-center">
                 <div class="evidence-box">
-                    {% if log.evidence_image %}
+                    {% if has_access_evidence(log) %}
                         <img src="{{ url_for('access_evidence', log_id=log.id) }}" class="evidence-img img-fluid" alt="Bukti Foto Snapshot Akses">
                     {% else %}
                         <div style="height: 140px; width: 140px; display: flex; align-items: center; justify-content: center; color: #64748B; background: #1E293B; border-radius: 6px; margin: 0 auto;">
@@ -407,7 +407,7 @@
                 <div class="signature-box mb-2">
                     <div class="digital-stamp {{ 'denied' if log.access_result != 'GRANTED' else '' }}">
                         <i class="bi bi-shield-check me-1"></i>AUTORISASI SISTEM<br>
-                        <small class="font-monospace" style="font-size: 0.65rem;">{{ log.timestamp.strftime('%Y%m%d/%H%M%S') }}</small>
+                        <small class="font-monospace" style="font-size: 0.65rem;">{{ (log.timestamp|wib).strftime('%Y%m%d/%H%M%S') }}</small>
                     </div>
                 </div>
                 <div class="fw-bold text-dark">SISTEM GERBANG SMART BTS</div>

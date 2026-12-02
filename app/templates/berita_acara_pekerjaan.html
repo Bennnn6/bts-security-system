@@ -259,11 +259,11 @@
             </tr>
             <tr>
                 <th>Waktu Dimulai</th>
-                <td>{{ wo.started_at.strftime('%d/%m/%Y %H:%M:%S WIB') if wo.started_at else '-' }}</td>
+                <td>{{ (wo.started_at|wib).strftime('%d/%m/%Y %H:%M:%S WIB') if wo.started_at else '-' }}</td>
             </tr>
             <tr>
                 <th>Waktu Diselesaikan</th>
-                <td>{{ wo.completed_at.strftime('%d/%m/%Y %H:%M:%S WIB') if wo.completed_at else '-' }}</td>
+                <td>{{ (wo.completed_at|wib).strftime('%d/%m/%Y %H:%M:%S WIB') if wo.completed_at else '-' }}</td>
             </tr>
             <tr>
                 <th>Status Akhir Tiket</th>

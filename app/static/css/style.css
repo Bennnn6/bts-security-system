@@ -2060,3 +2060,78 @@ body[data-theme="dark"] .inner-box-light {
     animation: btsSkeletonShimmer 1.5s infinite ease-in-out;
     border-radius: 6px;
 }
+
+/* =========================================================
+   TABEL -> KARTU DI LAYAR HP (.table-mobile-cards)
+   Label tiap sel diisi otomatis dari <th> oleh base.html.
+   ========================================================= */
+@media (max-width: 767.98px) {
+    .table-responsive:has(> .table-mobile-cards) {
+        overflow-x: visible;
+    }
+    table.table-mobile-cards,
+    table.table-mobile-cards > tbody,
+    table.table-mobile-cards > tbody > tr,
+    table.table-mobile-cards > tbody > tr > td {
+        display: block;
+        width: 100%;
+    }
+    table.table-mobile-cards {
+        background: transparent !important;
+    }
+    table.table-mobile-cards > thead {
+        display: none;
+    }
+    table.table-mobile-cards > tbody > tr {
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35)) !important;
+        border-radius: 14px;
+        margin: 0 0 12px;
+        padding: 10px 14px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    table.table-mobile-cards > tbody > tr > td {
+        position: relative;
+        padding: 8px 0 8px 40% !important;
+        border: 0 !important;
+        border-bottom: 1px dashed rgba(148, 163, 184, 0.3) !important;
+        text-align: right !important;
+        background: transparent !important;
+        min-height: 34px;
+        overflow-wrap: anywhere;
+    }
+    table.table-mobile-cards > tbody > tr > td:last-child {
+        border-bottom: 0 !important;
+    }
+    table.table-mobile-cards > tbody > tr > td::before {
+        content: attr(data-label);
+        position: absolute;
+        left: 0;
+        top: 9px;
+        width: 37%;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.3;
+        color: var(--text-muted, #64748b);
+    }
+    table.table-mobile-cards > tbody > tr > td .d-flex,
+    table.table-mobile-cards > tbody > tr > td .flex {
+        justify-content: flex-end;
+    }
+    /* Baris kosong / detail lebar penuh: tanpa label */
+    table.table-mobile-cards > tbody > tr > td[colspan],
+    table.table-mobile-cards > tbody > tr > td[data-label=""] {
+        padding-left: 0 !important;
+        text-align: left !important;
+    }
+    table.table-mobile-cards > tbody > tr > td[colspan]::before,
+    table.table-mobile-cards > tbody > tr > td[data-label=""]::before {
+        display: none;
+    }
+    table.table-mobile-cards > tbody > tr:has(> td[colspan]:only-child) {
+        padding: 4px 10px;
+    }
+}

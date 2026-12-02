@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% block title %}Security Incidents | Smart BTS Gateway{% endblock %}
+
 {% block content %}
 
 <div class="app-page">
@@ -254,7 +256,7 @@
                                     <div class="fw-semibold small">
 
                                         {{
-                                            log.timestamp.strftime(
+                                            (log.timestamp|wib).strftime(
                                                 '%Y-%m-%d'
                                             )
                                             if log.timestamp
@@ -266,7 +268,7 @@
                                     <div class="text-muted small">
 
                                         {{
-                                            log.timestamp.strftime(
+                                            (log.timestamp|wib).strftime(
                                                 '%H:%M:%S'
                                             )
                                             if log.timestamp
@@ -473,7 +475,7 @@
 
                                 <td>
 
-                                    {% if log.evidence_image %}
+                                    {% if has_access_evidence(log) %}
 
                                         <button
                                             type="button"
@@ -551,7 +553,7 @@
 
     {% for log in incidents %}
 
-        {% if log.evidence_image %}
+        {% if has_access_evidence(log) %}
 
             <div
                 class="modal fade"
@@ -631,7 +633,7 @@
                                 <div class="text-muted small mt-1">
 
                                     {{
-                                        log.timestamp.strftime(
+                                        (log.timestamp|wib).strftime(
                                             '%Y-%m-%d %H:%M:%S'
                                         )
                                         if log.timestamp

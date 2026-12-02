@@ -1,37 +1,46 @@
 {% extends "base.html" %}
+
+{% block title %}Security Analytics | Smart BTS Gateway{% endblock %}
 {% block content %}
 
-<div class="app-page">
+<div class="app-page p-2 p-md-4">
 
-    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4">
-        <div>
-            <h2 class="fw-bold mb-1">Security Analytics</h2>
-            <p class="text-muted mb-0">
-                Analisis statistik akses BTS, autentikasi, dan insiden keamanan.
-            </p>
-        </div>
-
-        <div class="d-flex gap-2 flex-wrap">
-            <div class="btn-group" role="group" aria-label="Periode analitik">
-                <a href="{{ url_for('security_analytics', days=7) }}"
-                   class="btn {% if days == 7 %}btn-dark{% else %}btn-outline-dark{% endif %}">7 Hari</a>
-                <a href="{{ url_for('security_analytics', days=30) }}"
-                   class="btn {% if days == 30 %}btn-dark{% else %}btn-outline-dark{% endif %}">30 Hari</a>
-                <a href="{{ url_for('security_analytics', days=90) }}"
-                   class="btn {% if days == 90 %}btn-dark{% else %}btn-outline-dark{% endif %}">90 Hari</a>
+    <!-- HEADER TITLE & ACTION BAR -->
+    <div class="card p-4 md:p-5 mb-4 rounded-2xl shadow-sm bg-white border border-slate-200">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1.5">
+                    <span class="badge bg-slate-900 text-white font-mono text-xs px-2.5 py-1 rounded-full font-bold">
+                        <i class="bi bi-graph-up-arrow me-1 text-cyan-400"></i> SECURITY ANALYTICS
+                    </span>
+                    <span class="badge bg-blue-100 text-blue-800 border border-blue-300 text-xs font-bold rounded-full px-2.5 py-0.5">
+                        {{ days }} Hari Terakhir
+                    </span>
+                </div>
+                <h1 class="text-xl md:text-2xl font-bold tracking-tight text-slate-900 mb-1 flex items-center gap-2">
+                    <i class="bi bi-bar-chart-line-fill text-blue-700"></i> Security Analytics
+                </h1>
+                <p class="text-slate-600 text-xs md:text-sm mb-0">
+                    Periode <strong>{{ (start_time|wib).strftime('%d/%m/%Y %H:%M') }}</strong> &ndash;
+                    <strong>{{ (end_time|wib).strftime('%d/%m/%Y %H:%M') }} WIB</strong>, dihitung dari Access Log.
+                </p>
             </div>
-            <a href="{{ url_for('access_logs') }}" class="btn btn-outline-primary">Access Log</a>
-            <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary">Dashboard</a>
-        </div>
-    </div>
 
-    <div class="alert alert-light border shadow-sm rounded-4 mb-4">
-        <div class="small text-muted">
-            Periode data:
-            <strong>{{ start_time.strftime('%d/%m/%Y %H:%M') }} UTC</strong>
-            sampai
-            <strong>{{ end_time.strftime('%d/%m/%Y %H:%M') }} UTC</strong>.
-            Analitik dihitung dari Access Log yang tersedia.
+            <div class="d-flex gap-2 flex-wrap">
+                <div class="btn-group" role="group" aria-label="Periode analitik">
+                    {% for d in (7, 30, 90) %}
+                    <a href="{{ url_for('security_analytics', days=d) }}"
+                       class="btn btn-sm px-3 py-2 text-xs font-bold {% if days == d %}btn-dark{% else %}btn-outline-dark{% endif %}"
+                       {% if days == d %}aria-current="page"{% endif %}>{{ d }} Hari</a>
+                    {% endfor %}
+                </div>
+                <a href="{{ url_for('access_logs') }}" class="btn btn-outline-primary btn-sm px-3.5 py-2 rounded-xl font-bold shadow-sm text-xs flex items-center gap-1.5">
+                    <i class="bi bi-journal-text"></i> Access Log
+                </a>
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm px-3.5 py-2 rounded-xl text-slate-700 border-slate-300 hover:bg-slate-100 font-bold shadow-sm text-xs flex items-center gap-1.5">
+                    <i class="bi bi-arrow-left"></i> Dashboard
+                </a>
+            </div>
         </div>
     </div>
 
@@ -312,7 +321,7 @@
                     <tbody>
                     {% for log in latest_incidents %}
                         <tr>
-                            <td class="text-nowrap">{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}</td>
+                            <td class="text-nowrap">{{ (log.timestamp|wib).strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}</td>
                             <td>
                                 {% if log.incident_level == 'CRITICAL' %}
                                     <span class="badge bg-danger">CRITICAL</span>

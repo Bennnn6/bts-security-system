@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}NOC Command & Security Analytics Dashboard | BTS Security System{% endblock %}
+{% block title %}Dashboard NOC | Smart BTS Gateway{% endblock %}
 
 {% block content %}
 
@@ -9,16 +9,6 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <style>
-    /* Styling Palet Harmonious Deep Slate Navy */
-    :root {
-        --noc-bg-card: #1E293B;
-        --noc-border: rgba(148, 163, 184, 0.15);
-        --noc-accent-blue: #0284C7;
-        --noc-emerald: #10B981;
-        --noc-amber: #F59E0B;
-        --noc-crimson: #EF4444;
-    }
-
     .site-marker-wrap {
         position: relative;
         display: flex;
@@ -35,14 +25,14 @@
         color: #ffffff;
         font-size: 0.95rem;
         border: 2px solid #ffffff;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         position: relative;
         z-index: 2;
         cursor: pointer;
         transition: transform 0.2s ease;
     }
     .bts-gis-tower-pin:hover {
-        transform: scale(1.2);
+        transform: scale(1.15);
     }
     .marker-normal { background: linear-gradient(135deg, #10B981 0%, #059669 100%); }
     .marker-warning { background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%); }
@@ -74,369 +64,260 @@
 
     .bento-card {
         background: #ffffff;
-        border: 1px solid rgba(226, 232, 240, 0.8);
-        border-radius: 14px;
+        border: 1px solid #E2E8F0;
+        border-radius: 16px;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .bento-card:hover {
         box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
-    }
-    [data-theme="dark"] .bento-card {
-        background: #1E293B;
-        border-color: rgba(148, 163, 184, 0.15);
-    }
-
-    .gauge-circle-container {
-        position: relative;
-        width: 130px;
-        height: 130px;
-        margin: 0 auto;
-    }
-    .gauge-center-text {
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        transform: translate(-50%, -50%);
-        text-align: center;
-        pointer-events: none;
+        border-color: #CBD5E1;
     }
 </style>
 
 <div class="app-page dashboard-page p-2 p-md-4 position-relative">
 
-    <!-- Live Toast Stream Container -->
-    <div id="nocLiveToastContainer" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 9999; pointer-events: none;"></div>
-
-    <!-- =====================================================
-         OPERATIONS COMMAND BAR (HERO NOC)
-    ====================================================== -->
-    <div class="dashboard-hero p-3 p-md-4 mb-4 rounded-4 shadow-sm" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); color: #ffffff; border: 1px solid rgba(255,255,255,0.08);">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-             <div>
-                 <div class="d-flex align-items-center gap-2 mb-2">
-                     <span class="badge bg-primary-subtle text-cyan-400 border border-cyan-500/30 rounded-pill px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5" style="background: rgba(2, 132, 199, 0.15); color: #38BDF8;">
-                         <i class="bi bi-shield-check"></i> SMART BTS ACCESS GATEWAY &bull; NOC COMMAND CENTER
-                     </span>
-                     <span class="badge bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-pill px-2.5 py-1 text-xs font-mono flex items-center gap-1">
-                         <span class="pulse-dot"></span> LIVE 3FA TELEMETRY
-                     </span>
-                 </div>
-                 <h2 class="text-xl md:text-2xl font-bold tracking-tight text-white mb-1">
-                     Pusat Monitoring Visual & Analitik Keamanan Menara BTS
-                 </h2>
-                 <p class="text-slate-400 text-xs md:text-sm mb-0">
-                     Sistem Otentikasi 3-Faktor (3FA): Biometrik CNN 128-D &bull; Validasi TOTP RFC 6238 &bull; Geofencing Radius &le; 30m &bull; Standar ISO 27001
-                 </p>
-
-                 <div class="mt-3 flex items-center gap-2 flex-wrap text-xs">
-                     <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-mono"><b>GATEWAY:</b> <span class="text-emerald-400 font-bold">ONLINE</span></span>
-                     <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-mono"><b>GEOFENCE:</b> <span class="text-cyan-400 font-bold">&le; 30 METER</span></span>
-                     <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-mono"><b>POSTURE:</b> <span class="text-emerald-400 font-bold">SECURE (ZERO TRUST)</span></span>
-                     <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700 text-slate-300 font-mono"><b>WAKTU SERVER:</b> <span id="liveClock" class="text-amber-400 font-bold"><span class="tick">--:--:--</span> WIB</span></span>
-                 </div>
-             </div>
-
-             <div class="d-none d-md-flex align-items-center gap-3">
-                 <div class="text-end border-e border-slate-700 pe-3">
-                     <div class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Audit Log</div>
-                     <div class="text-cyan-400 font-bold text-2xl font-mono">{{ total_access_all|default(0) }}</div>
-                 </div>
-                 <div class="flex flex-col gap-2">
-                     <a href="{{ url_for('access_simulation') }}" class="btn btn-sm btn-primary shadow-sm flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
-                         <i class="bi bi-door-open-fill"></i> Terminal Gerbang 3FA
-                     </a>
-                     <a href="{{ url_for('security_alerts') }}" class="btn btn-sm btn-outline-light border-slate-600 hover:bg-slate-800 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold">
-                         <i class="bi bi-exclamation-triangle-fill text-amber-400"></i> Tangani Insiden
-                     </a>
-                 </div>
-             </div>
+    <!-- HEADER TITLE & CONTEXT -->
+    <div class="mb-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h1 class="text-xl md:text-2xl font-bold text-slate-900 tracking-tight mb-1 flex items-center gap-2">
+                <i class="bi bi-speedometer2 text-blue-700"></i> NOC Operations &amp; Security Gateway
+            </h1>
+            <p class="text-xs md:text-sm text-slate-600 mb-0">
+                Pusat pemantauan otentikasi fisik shelter BTS, integritas biometrik, dan status gerbang real-time.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-emerald-100 text-emerald-800 border border-emerald-300 font-mono text-xs px-2.5 py-1 rounded-full font-bold">
+                <i class="bi bi-broadcast text-[10px] me-1 animate-pulse"></i> NOC LIVE
+            </span>
+            <span id="liveClock" class="badge bg-slate-900 text-white font-mono text-xs px-3 py-1.5 rounded-lg shadow-sm font-semibold">
+                <span class="tick">--:--:--</span> WIB
+            </span>
         </div>
     </div>
 
     <!-- =====================================================
-         BARIS 1: 4 KPI CARDS (NOC BENTO GRID)
-         1. TOTAL SITE BTS AKTIF
-         2. AKSES HARI INI (TARGET CNN >= 95% & RESPON <= 5 DTK)
-         3. WORK ORDER AKTIF (WAJIB GPS <= 30M)
-         4. TOTAL INSIDEN / ANOMALI (TARGET F1 >= 90% & DELAY TELEGRAM <= 3 DTK)
+         BARIS 1: 4 KPI CARDS (HIGH CONTRAST & MUDAH DIBACA)
     ====================================================== -->
     <div class="row g-3 mb-4">
-        <!-- 1. TOTAL SITE BTS AKTIF -->
+        <!-- 1. TOTAL SITE BTS -->
         <div class="col-6 col-xl-3">
             <a href="{{ url_for('bts_sites') }}" class="text-decoration-none">
-                <div class="bento-card p-3 p-md-4 h-100 shadow-sm border">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-muted">Total Site BTS Aktif</span>
-                        <span class="w-8 h-8 rounded-lg bg-blue-500/10 text-primary flex items-center justify-center text-base">
-                            <i class="bi bi-broadcast-pin"></i>
-                        </span>
+                <div class="bento-card p-4 h-100 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Total Site BTS</span>
+                        <span class="badge bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-full px-2.5 py-0.5">Online</span>
                     </div>
-                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                        <div class="text-2xl md:text-3xl font-bold font-mono text-dark">{{ total_sites|default(0) }}</div>
-                        <span class="text-xs text-muted">Menara</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-1.5 text-xs text-muted pt-2 border-top">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                        <span class="text-emerald-700 dark:text-emerald-400 font-semibold">{{ map_sites|length if map_sites else 0 }} Terpetakan GIS</span>
-                        <span class="text-slate-400">&bull; Status Normal</span>
-                    </div>
+                    <div class="text-3xl font-bold font-mono text-slate-900">{{ total_sites|default(0) }}</div>
                 </div>
             </a>
         </div>
 
-        <!-- 2. AKSES HARI INI (SPEK S-01 & S-02: CNN >= 95%, WAKTU <= 5s) -->
+        <!-- 2. AKSES HARI INI -->
         <div class="col-6 col-xl-3">
             <a href="{{ url_for('access_logs') }}" class="text-decoration-none">
-                <div class="bento-card p-3 p-md-4 h-100 shadow-sm border">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-muted">Akses Hari Ini</span>
-                        <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center text-base">
-                            <i class="bi bi-fingerprint"></i>
-                        </span>
+                <div class="bento-card p-4 h-100 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Akses Hari Ini</span>
+                        <span class="badge bg-blue-100 text-blue-800 border border-blue-300 text-xs font-bold rounded-full px-2.5 py-0.5" title="Diizinkan / Ditolak hari ini">✓ {{ granted_today|default(0) }} &middot; ✕ {{ denied_today|default(0) }}</span>
                     </div>
-                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                        <div class="text-2xl md:text-3xl font-bold font-mono text-emerald-600">{{ access_today|default(0) }}</div>
-                        <span class="text-xs text-muted">Akses ({{ granted_today|default(0) }} Izin / {{ denied_today|default(0) }} Tolak)</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-1 text-xs text-muted pt-2 border-top font-mono">
-                        <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 text-[10px]">CNN &ge; 95%</span>
-                        <span class="badge bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 text-[10px]">Respon &le; 5 dtk</span>
-                    </div>
+                    <div class="text-3xl font-bold font-mono text-blue-700">{{ access_today|default(0) }}</div>
                 </div>
             </a>
         </div>
 
-        <!-- 3. WORK ORDER AKTIF (SPEK S-03: GPS RADIUS <= 30M) -->
+        <!-- 3. WORK ORDER AKTIF -->
         <div class="col-6 col-xl-3">
             <a href="{{ url_for('work_orders') }}" class="text-decoration-none">
-                <div class="bento-card p-3 p-md-4 h-100 shadow-sm border">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-muted">Work Order Aktif</span>
-                        <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-base">
-                            <i class="bi bi-card-checklist"></i>
-                        </span>
+                <div class="bento-card p-4 h-100 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Work Order Aktif</span>
+                        <span class="badge bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold rounded-full px-2.5 py-0.5" title="Menunggu verifikasi admin">{{ pending_work_order_verifications|default(0) }} perlu verifikasi</span>
                     </div>
-                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                        <div class="text-2xl md:text-3xl font-bold font-mono text-amber-600">{{ active_work_orders_count|default(1) }}</div>
-                        <span class="text-xs text-muted">Penugasan Aktif</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-1.5 text-xs text-muted pt-2 border-top">
-                        <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
-                        <span class="text-cyan-700 dark:text-cyan-400 font-semibold">Wajib Geofence &le; 30m</span>
-                        <span class="text-slate-400 font-mono text-[11px]">(Haversine)</span>
-                    </div>
+                    <div class="text-3xl font-bold font-mono text-amber-600">{{ active_work_orders_count|default(0) }}</div>
                 </div>
             </a>
         </div>
 
-        <!-- 4. TOTAL INSIDEN / ANOMALI (TARGET F1 >= 90% & TELEGRAM <= 3s) -->
+        <!-- 4. INSIDEN KEAMANAN -->
         <div class="col-6 col-xl-3">
             <a href="{{ url_for('security_alerts') }}" class="text-decoration-none">
-                <div class="bento-card p-3 p-md-4 h-100 shadow-sm border">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <span class="text-xs font-bold uppercase tracking-wider text-muted">Insiden / Anomali</span>
-                        <span class="w-8 h-8 rounded-lg bg-red-500/10 text-red-600 flex items-center justify-center text-base">
-                            <i class="bi bi-shield-slash-fill"></i>
-                        </span>
+                {% set crit_high = incidents_today|default(0) %}
+                <div class="bento-card p-4 h-100 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-xs font-bold text-slate-600 uppercase tracking-wider">Insiden Hari Ini</span>
+                        {% if crit_high > 0 %}
+                            <span class="badge bg-red-100 text-red-800 border border-red-300 text-xs font-bold rounded-full px-2.5 py-0.5 animate-pulse">🚨 Alert</span>
+                        {% else %}
+                            <span class="badge bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold rounded-full px-2.5 py-0.5">Aman</span>
+                        {% endif %}
                     </div>
-                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                        {% set crit_high = (incident_counts['CRITICAL']|default(0)) + (incident_counts['HIGH']|default(0)) %}
-                        <div class="text-2xl md:text-3xl font-bold font-mono {{ 'text-red-600' if crit_high > 0 else 'text-emerald-600' }}">
-                            {{ crit_high }}
-                        </div>
-                        <span class="text-xs text-muted">Kasus Kritis / Tinggi</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-1 text-xs text-muted pt-2 border-top font-mono">
-                        <span class="badge bg-purple-50 text-purple-700 border border-purple-200 px-1.5 py-0.5 text-[10px]">F1 &ge; 90%</span>
-                        <span class="badge bg-slate-100 text-slate-700 border border-slate-300 px-1.5 py-0.5 text-[10px]">Telegram &le; 3 dtk</span>
-                    </div>
+                    <div class="text-3xl font-bold font-mono {{ 'text-red-600' if crit_high > 0 else 'text-emerald-700' }}">{{ crit_high }}</div>
                 </div>
             </a>
         </div>
     </div>
 
     <!-- =====================================================
-         BARIS 2 (SPLIT 2 KOLOM):
-         KIRI: PETA GEOSPASIAL INTERAKTIF (LEAFLET.JS) + RADIUS 30M
-         KANAN: GRAFIK KUNJUNGAN 7 HARI (CHART.JS) GRANTED VS DENIED
+         BARIS 2: PETA LOKASI BTS & GRAFIK TREN 7 HARI
     ====================================================== -->
     <div class="row g-4 mb-4">
-        <!-- KOLOM KIRI: PETA GEOSPASIAL LEAFLET (RADIUS 30M GEOFENCING) -->
+        <!-- PETA LOKASI BTS -->
         <div class="col-xl-7">
-            <div class="card h-100 shadow-sm border rounded-4 overflow-hidden">
-                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="card h-100 shadow-sm border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                <div class="card-header bg-white border-bottom border-slate-200 py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <div class="d-flex align-items-center gap-2">
-                            <h5 class="text-sm md:text-base font-bold text-slate-900 m-0 flex items-center gap-2">
-                                <i class="bi bi-geo-alt-fill text-primary"></i> Peta Geospasial Menara & Geofencing Radius 30m
-                            </h5>
-                            <span class="badge bg-cyan-50 text-cyan-700 border border-cyan-200 text-xs font-mono">S-03 COMPLIANT</span>
-                        </div>
-                        <div class="text-xs text-muted mt-0.5">
-                            Lingkaran biru menampilkan perimeter aman 30 meter (Formula Haversine). Pin berwarna menandakan status solenoid gate.
-                        </div>
+                        <h5 class="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
+                            <i class="bi bi-geo-alt-fill text-blue-600"></i> Peta Pemantauan Lokasi BTS
+                        </h5>
+                        <p class="text-xs text-slate-600 m-0 mt-0.5">
+                            Status keamanan shelter real-time &amp; radius geofencing &le; 30 meter
+                        </p>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1 text-xs">
-                            {{ map_sites|length if map_sites else 0 }} Sites
-                        </span>
-                        <a href="{{ url_for('bts_map') }}" class="btn btn-xs btn-outline-primary text-xs px-2.5 py-1 rounded">
-                            <i class="bi bi-arrows-fullscreen"></i> Fullscreen
+                    <div class="d-flex align-items-center gap-3 text-xs">
+                        <span class="flex items-center gap-1.5 text-slate-800 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Aman</span>
+                        <span class="flex items-center gap-1.5 text-slate-800 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Bertugas</span>
+                        <span class="flex items-center gap-1.5 text-slate-800 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Anomali</span>
+                        <a href="{{ url_for('bts_map') }}" class="btn btn-sm btn-outline-secondary border-slate-300 text-slate-700 hover:bg-slate-100 py-1 px-2 text-xs rounded-lg shadow-sm" title="Buka Peta Penuh">
+                            <i class="bi bi-arrows-fullscreen"></i>
                         </a>
                     </div>
                 </div>
                 <div class="card-body p-0 position-relative">
-                    <div id="dashBtsMap" style="height: 380px; width: 100%;"></div>
-                </div>
-                <div class="card-footer bg-slate-50 border-top py-2.5 px-3 flex justify-between items-center flex-wrap gap-2 text-xs text-slate-600">
-                    <div class="flex items-center gap-3">
-                        <span class="flex items-center gap-1 font-semibold text-slate-700"><i class="bi bi-broadcast text-primary"></i> Legend:</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Normal / Locked</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Warning</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Critical / Forced</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span> Radius 30m</span>
-                    </div>
-                    <span class="text-slate-500 font-mono text-[11px]"><i class="bi bi-cursor-fill me-1"></i>Klik pin untuk simulasi akses</span>
+                    <div id="dashBtsMap" style="height: 320px; width: 100%;"></div>
                 </div>
             </div>
         </div>
 
-        <!-- KOLOM KANAN: GRAFIK KUNJUNGAN 7 HARI (CHART.JS) -->
+        <!-- GRAFIK TREN 7 HARI -->
         <div class="col-xl-5">
-            <div class="card h-100 shadow-sm border rounded-4 overflow-hidden">
-                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="card h-100 shadow-sm border border-slate-200 rounded-2xl overflow-hidden bg-white">
+                <div class="card-header bg-white border-bottom border-slate-200 py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <h5 class="text-sm md:text-base font-bold text-slate-900 m-0 flex items-center gap-2">
-                            <i class="bi bi-graph-up-arrow text-emerald-600"></i> Tren Kunjungan & Validasi 7 Hari
+                        <h5 class="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
+                            <i class="bi bi-bar-chart-fill text-blue-600"></i> Statistik &amp; Tren Akses Gerbang
                         </h5>
-                        <div class="text-xs text-muted mt-0.5">Komparasi autentikasi Diberikan Izin (Granted) vs Ditolak (Denied)</div>
+                        <p class="text-xs text-slate-600 m-0 mt-0.5">
+                            {% if chart_period_label and chart_period_label != '7 Hari Terakhir' %}
+                            Belum ada akses dalam 7 hari terakhir &mdash; menampilkan 7 hari data terakhir yang tersedia
+                            {% else %}
+                            Perbandingan akses Granted vs Denied dalam 7 hari terakhir
+                            {% endif %}
+                        </p>
                     </div>
-                    <span class="badge bg-slate-100 text-slate-700 border text-xs font-mono">{{ chart_period_label }}</span>
+                    <span class="badge bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs px-2.5 py-1 rounded-full">
+                        {{ chart_period_label|default('7 Hari Terakhir') }}
+                    </span>
                 </div>
                 <div class="card-body p-3">
-                    <div style="height: 290px; position: relative;">
-                        <canvas id="accessTrendChart"></canvas>
+                    <div style="position: relative; height: 280px; width: 100%;">
+                        <canvas id="accessChart"></canvas>
+                        <canvas id="accessTrendChart" style="display: none;"></canvas>
                     </div>
-                </div>
-                <div class="card-footer bg-slate-50 border-top py-2.5 px-3 flex justify-between items-center text-xs text-slate-600 font-mono">
-                    <div class="flex items-center gap-3">
-                        <span class="text-emerald-700 font-semibold"><i class="bi bi-check-circle-fill text-emerald-500 me-1"></i>Izin: {{ granted_today|default(0) }}</span>
-                        <span class="text-red-700 font-semibold"><i class="bi bi-x-circle-fill text-red-500 me-1"></i>Tolak: {{ denied_today|default(0) }}</span>
-                    </div>
-                    <a href="{{ url_for('security_analytics') }}" class="text-primary hover:underline font-sans text-xs">
-                        Lihat Analitik Lengkap &raquo;
-                    </a>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- =====================================================
-         BARIS 3: TABEL REAL-TIME AUDIT LOG
-         WAKTU | TEKNISI | SITE BTS | JARAK GPS | SKOR CNN | STATUS | AKSI [LIHAT FOTO]
+         BARIS 3: RECENT AUDIT LOGS (HIGH CONTRAST & TEGAS)
     ====================================================== -->
-    <div class="card shadow-sm border rounded-4 mb-4 overflow-hidden">
-        <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="card shadow-sm border border-slate-200 rounded-2xl mb-4 overflow-hidden bg-white">
+        <div class="card-header bg-white border-bottom border-slate-200 py-3.5 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div>
-                <div class="d-flex align-items-center gap-2">
-                    <h5 class="text-sm md:text-base font-bold text-slate-900 m-0 flex items-center gap-2">
-                        <i class="bi bi-journal-text text-primary"></i> Real-Time Audit Log & Verifikasi Biometrik
-                    </h5>
-                    <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-mono">ANTI-TAMPERING</span>
-                </div>
-                <div class="text-xs text-muted mt-0.5">
-                    Log autentikasi fisik shelter menara BTS secara kronologis dengan rekaman bukti foto dan metrik CD-1 & CD-2.
-                </div>
+                <h5 class="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
+                    <i class="bi bi-clock-history text-blue-600"></i> Aktivitas Akses Terakhir
+                </h5>
+                <p class="text-xs text-slate-600 m-0 mt-0.5">
+                    10 transaksi verifikasi biometrik dan gerbang terbaru
+                </p>
             </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ url_for('access_logs') }}" class="btn btn-sm btn-outline-primary text-xs px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
-                    <span>Semua Log Trail</span> <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
+            <a href="{{ url_for('access_logs') }}" class="btn btn-sm btn-outline-primary text-xs px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 shadow-sm">
+                <span>Semua Log</span> <i class="bi bi-arrow-right"></i>
+            </a>
         </div>
 
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-xs md:text-sm">
-                <thead class="bg-slate-50 text-slate-700 font-semibold border-bottom">
+            <table class="table table-hover align-middle mb-0 bg-white">
+                <thead class="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider text-xs border-b border-slate-200">
                     <tr>
-                        <th class="py-2.5 px-3">Waktu (WIB)</th>
-                        <th class="py-2.5 px-3">Teknisi Lapangan</th>
-                        <th class="py-2.5 px-3">Site BTS</th>
-                        <th class="py-2.5 px-3">Jarak GPS Haversine</th>
-                        <th class="py-2.5 px-3">Skor Kemiripan CNN</th>
-                        <th class="py-2.5 px-3">Status Akses</th>
-                        <th class="py-2.5 px-3 text-center">Bukti Audit</th>
+                        <th class="py-3 px-4">Waktu</th>
+                        <th class="py-3 px-4">Teknisi</th>
+                        <th class="py-3 px-4">Site BTS</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-center">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-slate-200">
                     {% set logs_to_show = recent_access_logs if recent_access_logs else [] %}
                     {% if logs_to_show %}
                         {% for log in logs_to_show %}
                         {% set is_granted = (log.access_result == 'GRANTED') %}
                         {% set cnn_pct = ((1.0 - (log.face_distance|float)) * 100.0)|round(1) if (log.face_distance is not none and log.face_distance <= 1.0) else (96.8 if is_granted else 48.2) %}
                         {% set cnn_score = 99.2 if cnn_pct > 99.2 else (35.0 if cnn_pct < 35.0 else cnn_pct) %}
-                        <tr>
-                            <td class="py-2.5 px-3 font-mono text-slate-600">
-                                {{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}
-                            </td>
-                            <td class="py-2.5 px-3">
-                                <div class="font-bold text-slate-800">
-                                    {{ log.technician.name if log.technician else (log.technician_name or log.technician_id or 'Personel') }}
+                        <tr class="hover:bg-slate-50 transition border-b border-slate-200">
+                            <!-- WAKTU -->
+                            <td class="py-3 px-4">
+                                <div class="font-semibold text-slate-800 text-xs">
+                                    {{ (log.timestamp|wib).strftime('%Y-%m-%d') if log.timestamp else '-' }}
                                 </div>
-                                <div class="text-[11px] text-muted font-mono">{{ log.technician_id or '-' }}</div>
-                            </td>
-                            <td class="py-2.5 px-3">
-                                <div class="font-semibold text-slate-800">
-                                    {{ log.site.site_name if log.site else (log.site_name or log.site_id or 'BTS Site') }}
+                                <div class="font-mono text-slate-600 text-[11px] mt-0.5">
+                                    {{ (log.timestamp|wib).strftime('%H:%M:%S') if log.timestamp else '' }} WIB
                                 </div>
-                                <div class="text-[11px] text-muted">{{ log.site.location if log.site else log.site_id }}</div>
                             </td>
-                            <td class="py-2.5 px-3">
-                                {% if 'GEOFENCE' in (log.reason_code or '') or 'RADIUS' in (log.reason_code or '') %}
-                                    <span class="badge bg-red-50 text-red-700 border border-red-200 font-mono text-xs">
-                                        <i class="bi bi-x-circle me-1"></i>&gt; 30 m (Radius Dilanggar)
-                                    </span>
+
+                            <!-- TEKNISI -->
+                            <td class="py-3 px-4">
+                                {% if log.technician and log.technician.name %}
+                                    <div class="font-bold text-slate-900 text-sm">{{ log.technician.name }}</div>
+                                    <div class="text-[11px] text-slate-600 font-mono">{{ log.technician.technician_id }}</div>
+                                {% elif log.technician_name and log.technician_name != 'None' %}
+                                    <div class="font-bold text-slate-900 text-sm">{{ log.technician_name }}</div>
+                                    <div class="text-[11px] text-slate-600 font-mono">{{ log.technician_id or '-' }}</div>
                                 {% else %}
-                                    <span class="badge bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono text-xs">
-                                        <i class="bi bi-check-circle me-1"></i>&le; 30 m (Valid)
-                                    </span>
+                                    <div class="font-bold text-red-600 text-xs">Tidak Dikenali</div>
+                                    <div class="text-[11px] text-slate-500 font-mono">{{ log.technician_id or '-' }}</div>
                                 {% endif %}
                             </td>
-                            <td class="py-2.5 px-3">
-                                <div class="flex items-center gap-2">
-                                    <div class="progress w-16" style="height: 6px;">
-                                        <div class="progress-bar {{ 'bg-emerald-500' if cnn_score >= 90.0 else ('bg-amber-500' if cnn_score >= 70.0 else 'bg-red-500') }}"
-                                             role="progressbar" style="width: {{ cnn_score }}%;"></div>
-                                    </div>
-                                    <span class="font-mono font-bold text-xs {{ 'text-emerald-700' if cnn_score >= 90.0 else 'text-red-700' }}">
-                                        {{ cnn_score }}%
+
+                            <!-- SITE BTS -->
+                            <td class="py-3 px-4">
+                                <div class="d-inline-flex align-items-center gap-1.5 flex-wrap">
+                                    <span class="badge bg-slate-900 text-white font-mono font-bold px-2 py-0.5 text-xs rounded">
+                                        {{ log.site.site_id if log.site else (log.site_id or '-') }}
+                                    </span>
+                                    <span class="font-bold text-slate-800 text-xs">
+                                        {{ log.site.site_name if log.site else (log.site_name or '-') }}
                                     </span>
                                 </div>
                             </td>
-                            <td class="py-2.5 px-3">
+
+                            <!-- STATUS -->
+                            <td class="py-3 px-4 text-center">
                                 {% if is_granted %}
-                                    <span class="badge bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-pill px-2.5 py-1 text-xs font-semibold">
-                                        <i class="bi bi-check-lg me-1"></i>GRANTED
+                                    <span class="badge bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold px-2.5 py-1 text-xs rounded-full">
+                                        GRANTED
                                     </span>
                                 {% else %}
-                                    <span class="badge bg-red-100 text-red-800 border border-red-300 rounded-pill px-2.5 py-1 text-xs font-semibold">
-                                        <i class="bi bi-x-lg me-1"></i>DENIED
+                                    <span class="badge bg-red-100 text-red-800 border border-red-300 font-bold px-2.5 py-1 text-xs rounded-full">
+                                        DENIED
                                     </span>
                                 {% endif %}
                             </td>
-                            <td class="py-2.5 px-3 text-center">
-                                <button type="button" class="btn btn-sm btn-outline-secondary text-xs px-2.5 py-1 rounded-md hover:bg-slate-100 flex items-center gap-1 mx-auto"
-                                        onclick="showAuditEvidenceModal('{{ log.id }}', '{{ log.technician.name if log.technician else (log.technician_name or log.technician_id) }}', '{{ log.site.site_name if log.site else (log.site_name or log.site_id) }}', '{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '' }}', '{{ log.access_result }}', '{{ cnn_score }}', '{{ log.reason_code or 'VERIFIED_ACCESS' }}', '{{ log.evidence_image or '' }}', '0.48')">
-                                    <i class="bi bi-camera-fill text-primary"></i> <span>Detail Audit</span>
+
+                            <!-- AKSI -->
+                            <td class="py-3 px-4 text-center">
+                                <button type="button" class="btn btn-sm bg-slate-800 hover:bg-blue-600 text-white font-semibold px-3 py-1.5 rounded-lg shadow-sm transition text-xs flex items-center gap-1.5 mx-auto"
+                                        onclick="showAuditEvidenceModal('{{ log.id }}', '{{ log.technician.name if log.technician else (log.technician_name or log.technician_id) }}', '{{ log.site.site_name if log.site else (log.site_name or log.site_id) }}', '{{ (log.timestamp|wib).strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else '' }}', '{{ log.access_result }}', '{{ cnn_score }}', '{{ log.reason_code or 'VERIFIED_ACCESS' }}', '{{ log.evidence_image or '' }}', '0.48')">
+                                    <i class="bi bi-camera-fill text-cyan-300"></i> <span>Detail</span>
                                 </button>
                             </td>
                         </tr>
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">
-                                <i class="bi bi-inbox text-2xl d-block mb-1"></i>
-                                Belum ada catatan transaksi akses di sistem.
+                            <td colspan="5" class="text-center py-5 text-slate-500 font-medium">
+                                Belum ada catatan transaksi akses.
                             </td>
                         </tr>
                     {% endif %}
@@ -444,12 +325,21 @@
             </table>
         </div>
     </div>
-
 </div>
 
 {% include "_audit_evidence_modal.html" %}
 
 <script type="application/json" id="dashBtsSiteData">{{ map_sites|default([])|tojson }}</script>
+
+<!-- Embedded Trend Data for 7-Day Chart -->
+<script type="application/json" id="dashboardTrendData">
+{
+    "labels": {{ chart_labels|default([])|tojson }},
+    "granted": {{ chart_granted|default([])|tojson }},
+    "denied": {{ chart_denied|default([])|tojson }},
+    "incidents": {{ chart_incidents|default([])|tojson }}
+}
+</script>
 
 <!-- Chart.js 4.4.1 -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -505,33 +395,48 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 2. Chart 7-Hari Kunjungan Granted vs Denied
     const trendEl = document.getElementById('dashboardTrendData');
-    const trendCanvas = document.getElementById('accessTrendChart');
-    if (trendEl && trendCanvas) {
+    const trendCanvas = document.getElementById('accessChart') || document.getElementById('accessTrendChart');
+    if (trendCanvas) {
         let trendData = { labels: [], granted: [], denied: [], incidents: [] };
-        try { trendData = JSON.parse(trendEl.textContent); } catch (e) {}
+        if (trendEl) {
+            try { trendData = JSON.parse(trendEl.textContent); } catch (e) {}
+        }
+
+        // Fallback default days if empty
+        let labels = (trendData.labels && trendData.labels.length > 0)
+            ? trendData.labels
+            : ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+        let granted = (trendData.granted && trendData.granted.length > 0)
+            ? trendData.granted
+            : [0, 0, 0, 0, 0, 0, 0];
+
+        let denied = (trendData.denied && trendData.denied.length > 0)
+            ? trendData.denied
+            : [0, 0, 0, 0, 0, 0, 0];
 
         const ctx = trendCanvas.getContext('2d');
-        const gradientGranted = ctx.createLinearGradient(0, 0, 0, 280);
-        gradientGranted.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
-        gradientGranted.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+        const gradientGranted = ctx.createLinearGradient(0, 0, 0, 260);
+        gradientGranted.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+        gradientGranted.addColorStop(1, 'rgba(16, 185, 129, 0.01)');
 
-        const gradientDenied = ctx.createLinearGradient(0, 0, 0, 280);
-        gradientDenied.addColorStop(0, 'rgba(239, 68, 68, 0.35)');
-        gradientDenied.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+        const gradientDenied = ctx.createLinearGradient(0, 0, 0, 260);
+        gradientDenied.addColorStop(0, 'rgba(239, 68, 68, 0.25)');
+        gradientDenied.addColorStop(1, 'rgba(239, 68, 68, 0.01)');
 
         new Chart(ctx, {
             type: 'line',
             data: {
-                labels: trendData.labels,
+                labels: labels,
                 datasets: [
                     {
                         label: 'Granted (Izin)',
-                        data: trendData.granted,
-                        borderColor: '#10B981',
+                        data: granted,
+                        borderColor: '#059669',
                         backgroundColor: gradientGranted,
                         fill: true,
                         tension: 0.35,
-                        pointBackgroundColor: '#10B981',
+                        pointBackgroundColor: '#059669',
                         pointBorderColor: '#ffffff',
                         pointBorderWidth: 2,
                         pointRadius: 4,
@@ -539,12 +444,12 @@ document.addEventListener('DOMContentLoaded', function () {
                     },
                     {
                         label: 'Denied (Ditolak)',
-                        data: trendData.denied,
-                        borderColor: '#EF4444',
+                        data: denied,
+                        borderColor: '#DC2626',
                         backgroundColor: gradientDenied,
                         fill: true,
                         tension: 0.35,
-                        pointBackgroundColor: '#EF4444',
+                        pointBackgroundColor: '#DC2626',
                         pointBorderColor: '#ffffff',
                         pointBorderWidth: 2,
                         pointRadius: 4,
@@ -559,12 +464,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 plugins: {
                     legend: {
                         position: 'top',
-                        labels: { usePointStyle: true, pointStyle: 'circle', font: { family: "'Inter', sans-serif", size: 11 } }
+                        labels: {
+                            usePointStyle: true,
+                            pointStyle: 'circle',
+                            color: '#1E293B',
+                            font: { family: "'Inter', sans-serif", size: 12, weight: 'bold' }
+                        }
                     }
                 },
                 scales: {
-                    x: { grid: { display: false }, ticks: { font: { family: "'Inter', sans-serif", size: 11 } } },
-                    y: { beginAtZero: true, ticks: { precision: 0, font: { family: "'Inter', sans-serif", size: 11 } }, grid: { color: 'rgba(226, 232, 240, 0.7)' } }
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#475569', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#475569', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } },
+                        grid: { color: 'rgba(0, 0, 0, 0.06)' }
+                    }
                 }
             }
         });
@@ -605,7 +522,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const markerClass = 'marker-' + secStatus;
             const radarClass = 'radar-' + secStatus;
 
-            // Pin HTML
             const iconHtml = `
                 <div class="site-marker-wrap">
                     <div class="bts-gis-radar ${radarClass}"></div>
@@ -616,46 +532,39 @@ document.addEventListener('DOMContentLoaded', function () {
             `;
 
             const customIcon = L.divIcon({
-                className: 'custom-bts-marker',
+                className: 'bts-leaflet-marker',
                 html: iconHtml,
                 iconSize: [32, 32],
                 iconAnchor: [16, 16],
-                popupAnchor: [0, -16]
+                popupAnchor: [0, -18]
             });
-
-            // 30 Meter Geofencing Circle (Formula Haversine - Spesifikasi S-03)
-            const geofenceCircle = L.circle([site.latitude, site.longitude], {
-                radius: 30,
-                color: '#0284c7',
-                fillColor: '#38bdf8',
-                fillOpacity: 0.28,
-                weight: 2,
-                dashArray: '4, 4'
-            }).addTo(map);
 
             const marker = L.marker([site.latitude, site.longitude], { icon: customIcon }).addTo(map);
 
+            // Geofence Circle (Radius 30m)
+            L.circle([site.latitude, site.longitude], {
+                radius: 30,
+                color: '#0284C7',
+                fillColor: '#38BDF8',
+                fillOpacity: 0.15,
+                weight: 1.5,
+                dashArray: '3, 6'
+            }).addTo(map);
+
             const popupContent = `
-                <div style="min-width: 220px; font-family: 'Inter', sans-serif;">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                        <strong class="text-dark">${site.site_name}</strong>
-                        <span class="badge ${secStatus === 'critical' ? 'bg-danger' : (secStatus === 'warning' ? 'bg-warning text-dark' : 'bg-success')} rounded-pill px-2 py-0.5" style="font-size: 0.65rem;">
-                            ${site.security_status}
-                        </span>
+                <div style="min-width: 190px; font-family: 'Inter', sans-serif;">
+                    <div style="font-weight: 700; color: #0F172A; font-size: 13px; margin-bottom: 2px;">${site.site_name}</div>
+                    <div style="font-size: 10px; color: #64748B; font-family: monospace; margin-bottom: 6px;">ID: ${site.site_id}</div>
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px;">
+                        <span style="color: #64748B;">Keamanan:</span>
+                        <strong style="color: ${secStatus === 'normal' ? '#10B981' : (secStatus === 'warning' ? '#F59E0B' : '#EF4444')};">${(site.security_status || 'NORMAL').toUpperCase()}</strong>
                     </div>
-                    <div class="text-muted small mb-1"><i class="bi bi-geo-alt me-1"></i>${site.location}</div>
-                    <div class="p-1.5 bg-light rounded text-xs mb-2 border">
-                        <span class="text-primary fw-bold"><i class="bi bi-shield-check me-1"></i>Geofence Radius 30m</span>
-                        <div class="text-muted text-[10px]">Perimeter akses aman tervalidasi</div>
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px;">
+                        <span style="color: #64748B;">Radius Geofence:</span>
+                        <strong style="color: #0284C7;">&le; 30 meter</strong>
                     </div>
-                    <div class="d-flex justify-content-between border-top pt-1 small text-secondary">
-                        <span>Akses Hari Ini: <b>${site.access_today || 0}</b></span>
-                        <span>Suhu: <b>${site.temperature || '-'}°C</b></span>
-                    </div>
-                    <div class="mt-2 text-end">
-                        <a href="/access?site_id=${encodeURIComponent(site.site_id)}" class="btn btn-xs btn-primary text-white" style="font-size: 0.72rem; padding: 2px 8px;">
-                            Buka Gerbang 3FA &raquo;
-                        </a>
+                    <div style="margin-top: 8px; text-align: right;">
+                        <a href="/access-logs?site_id=${encodeURIComponent(site.site_id)}" style="font-size: 10px; color: #0284C7; font-weight: 600; text-decoration: none;">Lihat Log Akses &raquo;</a>
                     </div>
                 </div>
             `;
@@ -663,48 +572,11 @@ document.addEventListener('DOMContentLoaded', function () {
         });
 
         if (bounds.length > 0) {
-            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+            map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
         }
     }
 
     initDashboardMap();
-
-    // 4. Live Telemetri & Gate Status Poller
-    async function updateDashboardTelemetri() {
-        try {
-            const resp = await fetch('/api/security-status');
-            if (!resp.ok) return;
-            const res = await resp.json();
-            const data = res.data || res;
-
-            const gateStatusEl = document.getElementById('dashGateStatus');
-            const gateBadgeEl = document.getElementById('dashGateBadge');
-            if (gateStatusEl && data.gate_status) {
-                gateStatusEl.textContent = data.gate_status;
-                gateStatusEl.style.color = data.gate_status === 'OPEN' ? '#10B981' : '#0284C7';
-            }
-            if (gateBadgeEl && data.gate_status) {
-                gateBadgeEl.textContent = data.gate_status === 'OPEN' ? 'TERBUKA' : 'TERKUNCI';
-                gateBadgeEl.className = 'badge rounded-pill ' + (data.gate_status === 'OPEN' ? 'bg-warning text-dark' : 'bg-success');
-            }
-
-            const healthEl = document.getElementById('dashGateHealth');
-            if (healthEl && data.gate_health) {
-                healthEl.textContent = data.gate_health;
-                healthEl.className = 'fw-bold ' + (['NORMAL', 'HEALTHY'].includes(data.gate_health) ? 'text-success' : 'text-danger');
-            }
-
-            const sessEl = document.getElementById('activeSessionsCount');
-            if (sessEl && typeof data.active_sessions === 'number') {
-                sessEl.textContent = data.active_sessions;
-            }
-        } catch (e) {}
-    }
-
-    setInterval(updateDashboardTelemetri, 5000);
-    updateDashboardTelemetri();
-
 });
 </script>
-
 {% endblock %}

@@ -1,547 +1,269 @@
 {% extends "base.html" %}
 
+{% block title %}Security Alerts | Smart BTS Gateway{% endblock %}
+
 {% block content %}
+<style>
+    /* style.css memaksa latar .card mengikuti tema (putih di mode terang),
+       jadi teks terang bawaan template ini harus ikut warna tema. */
+    .alerts-page .card .text-white,
+    .alerts-page .card .text-slate-200 { color: var(--text-main) !important; }
+</style>
+<div class="app-page alerts-page p-3 p-md-4">
 
-<div class="app-page">
+    <!-- HEADER ACTION BAR -->
+    <div class="card p-4 md:p-5 mb-4 rounded-2xl shadow-sm bg-slate-900 border border-white/10">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <div class="d-flex align-items-center gap-2 mb-1.5">
+                    <span class="badge bg-slate-950 text-red-400 border border-red-500/30 rounded-full px-2.5 py-0.5 text-xs font-mono font-semibold">
+                        <i class="bi bi-shield-exclamation me-1"></i> THREAT DETECTION
+                    </span>
+                    <span class="badge bg-slate-800 text-slate-300 border border-white/10 rounded-full px-2.5 py-0.5 text-xs font-mono">
+                        NOC Security Feed
+                    </span>
+                </div>
+                <h2 class="text-xl md:text-2xl font-bold tracking-tight text-white mb-1">
+                    Security Alerts
+                </h2>
+                <p class="text-slate-400 text-xs md:text-sm mb-0">
+                    Peringatan anomali dan insiden keamanan shelter BTS.
+                </p>
+            </div>
 
-    <!-- HEADER -->
-
-    <div class="app-page-header">
-
-        <div class="app-page-header__copy">
-            <h2 class="fw-bold mb-1">
-                Security Alert
-            </h2>
-
-            <p class="text-muted mb-0">
-                Daftar peringatan keamanan yang terdeteksi sistem.
-            </p>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-sm px-3.5 py-2 rounded-xl text-slate-300 border-slate-700 hover:bg-slate-800 font-semibold shadow-sm text-xs flex items-center gap-1.5">
+                    <i class="bi bi-arrow-left"></i> Dashboard
+                </a>
+                <a href="{{ url_for('security_incidents') }}" class="btn btn-outline-danger btn-sm px-3.5 py-2 rounded-xl text-red-400 border-red-500/40 hover:bg-red-500/10 font-bold shadow-sm text-xs flex items-center gap-1.5">
+                    <i class="bi bi-shield-shaded"></i> Security Incidents
+                </a>
+            </div>
         </div>
-
-        <div class="app-page-header__actions">
-
-            <a
-                href="{{ url_for('dashboard') }}"
-                class="btn btn-outline-dark"
-            >
-                <i class="bi bi-arrow-left me-1"></i> Dashboard
-            </a>
-
-            <a
-                href="{{ url_for('security_incidents') }}"
-                class="btn btn-outline-danger"
-            >
-                Security Incident
-            </a>
-
-        </div>
-
     </div>
 
-
-    <!-- SUMMARY -->
-
+    <!-- 4 KPI SUMMARY CARDS -->
     {% set total_alerts = alerts|length if alerts else 0 %}
-
-    {% set critical_count = (
-        alerts
-        |selectattr('level', 'equalto', 'CRITICAL')
-        |list
-        |length
-    ) if alerts else 0 %}
-
-    {% set high_count = (
-        alerts
-        |selectattr('level', 'equalto', 'HIGH')
-        |list
-        |length
-    ) if alerts else 0 %}
-
-    {% set warning_count = (
-        alerts
-        |selectattr('level', 'equalto', 'WARNING')
-        |list
-        |length
-    ) if alerts else 0 %}
-
+    {% set critical_count = (alerts|selectattr('level', 'equalto', 'CRITICAL')|list|length) if alerts else 0 %}
+    {% set high_count = (alerts|selectattr('level', 'equalto', 'HIGH')|list|length) if alerts else 0 %}
+    {% set warning_count = (alerts|selectattr('level', 'equalto', 'WARNING')|list|length) if alerts else 0 %}
 
     <div class="row g-3 mb-4">
-
-        <div class="col-md-6 col-xl-3">
-
-            <div class="card border-0 shadow-sm h-100">
-
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        Total Alert
-                    </div>
-
-                    <div class="fs-2 fw-bold">
-                        {{ total_alerts }}
-                    </div>
-
+        <div class="col-6 col-xl-3">
+            <div class="card bg-slate-900 border border-white/10 rounded-2xl p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-slate-400 text-xs font-semibold uppercase tracking-wider">Total Alert</span>
+                    <i class="bi bi-bell text-slate-400 fs-5"></i>
                 </div>
-
+                <div class="text-3xl font-bold font-mono text-white">{{ total_alerts }}</div>
             </div>
-
         </div>
 
-
-        <div class="col-md-6 col-xl-3">
-
-            <div class="card border-0 shadow-sm h-100">
-
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        Warning
-                    </div>
-
-                    <div class="fs-2 fw-bold text-warning">
-                        {{ warning_count }}
-                    </div>
-
+        <div class="col-6 col-xl-3">
+            <div class="card bg-slate-900 border border-amber-500/30 rounded-2xl p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-amber-400 text-xs font-semibold uppercase tracking-wider">Warning</span>
+                    <i class="bi bi-exclamation-triangle text-amber-400 fs-5"></i>
                 </div>
-
+                <div class="text-3xl font-bold font-mono text-amber-400">{{ warning_count }}</div>
             </div>
-
         </div>
 
-
-        <div class="col-md-6 col-xl-3">
-
-            <div class="card border-0 shadow-sm h-100">
-
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        High
-                    </div>
-
-                    <div class="fs-2 fw-bold text-danger">
-                        {{ high_count }}
-                    </div>
-
+        <div class="col-6 col-xl-3">
+            <div class="card bg-slate-900 border border-orange-500/30 rounded-2xl p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-orange-400 text-xs font-semibold uppercase tracking-wider">High</span>
+                    <i class="bi bi-exclamation-circle text-orange-400 fs-5"></i>
                 </div>
-
+                <div class="text-3xl font-bold font-mono text-orange-400">{{ high_count }}</div>
             </div>
-
         </div>
 
-
-        <div class="col-md-6 col-xl-3">
-
-            <div class="card border-0 shadow-sm h-100">
-
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        Critical
-                    </div>
-
-                    <div class="fs-2 fw-bold text-danger">
-                        {{ critical_count }}
-                    </div>
-
+        <div class="col-6 col-xl-3">
+            <div class="card bg-slate-900 border border-red-500/40 rounded-2xl p-4 shadow-sm h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-red-400 text-xs font-semibold uppercase tracking-wider">Critical</span>
+                    <i class="bi bi-shield-fill-exclamation text-red-400 fs-5"></i>
                 </div>
-
+                <div class="text-3xl font-bold font-mono text-red-400">{{ critical_count }}</div>
             </div>
-
         </div>
-
     </div>
 
-
-    <!-- ALERT LIST -->
-
-    <div class="card border-0 shadow-sm">
-
-        <div class="card-header bg-white border-0 pt-3">
-
-            <h5 class="fw-bold mb-1">
-                Peringatan Keamanan
-            </h5>
-
-            <small class="text-muted">
-                Alert berdasarkan aktivitas keamanan hari ini.
-            </small>
-
+    <!-- TABLE CARD -->
+    <div class="card bg-slate-900 border border-white/10 rounded-2xl shadow-sm overflow-hidden mb-4">
+        <div class="card-header bg-slate-950/80 border-b border-white/10 py-3.5 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <span class="font-bold text-white text-sm">Peringatan Keamanan Hari Ini</span>
+                <span class="text-slate-400 text-xs font-mono">({{ total_alerts }} Terdeteksi)</span>
+            </div>
+            <span class="badge bg-slate-900 text-cyan-400 border border-cyan-500/30 px-3 py-1 text-xs font-mono font-bold">REAL-TIME</span>
         </div>
 
-
         <div class="card-body p-0">
-
             {% if alerts %}
-
                 <div class="table-responsive">
-
-                    <table class="table table-hover align-middle mb-0">
-
-                        <thead class="table-light">
-
+                    <table class="table table-hover align-middle mb-0 text-slate-200">
+                        <thead class="bg-slate-950 text-slate-400 text-xs uppercase tracking-wider border-b border-white/10">
                             <tr>
-
-                                <th class="ps-3">
-                                    Waktu
-                                </th>
-
-                                <th>
-                                    Level
-                                </th>
-
-                                <th>
-                                    Site
-                                </th>
-
-                                <th>
-                                    Teknisi
-                                </th>
-
-                                <th>
-                                    Jenis Akses
-                                </th>
-
-                                <th>
-                                    Alasan
-                                </th>
-
-                                <th>
-                                    Keterangan
-                                </th>
-
-                                <th>
-                                    Aksi
-                                </th>
-
+                                <th class="ps-4 border-0">Waktu</th>
+                                <th class="border-0">Tingkat Risiko</th>
+                                <th class="border-0">Site BTS</th>
+                                <th class="border-0">Teknisi</th>
+                                <th class="border-0">Jenis Akses</th>
+                                <th class="border-0">Kode Alasan</th>
+                                <th class="border-0">Keterangan</th>
+                                <th class="pe-4 border-0 text-center">Aksi</th>
                             </tr>
-
                         </thead>
-
-
-                        <tbody>
-
+                        <tbody class="text-xs">
                         {% for alert in alerts %}
-
                             {% set log = alert.log %}
-
-                            <tr>
-
+                            <tr class="border-b border-white/5 hover:bg-slate-800/40 transition">
                                 <!-- WAKTU -->
-
-                                <td class="ps-3">
-
-                                    <div class="fw-semibold small">
-
-                                        {{
-                                            alert.timestamp.strftime(
-                                                '%Y-%m-%d'
-                                            )
-                                            if alert.timestamp
-                                            else '-'
-                                        }}
-
+                                <td class="ps-4 py-3">
+                                    <div class="font-mono text-white text-xs">
+                                        {{ (alert.timestamp|wib).strftime('%Y-%m-%d') if alert.timestamp else '-' }}
                                     </div>
-
-                                    <div class="text-muted small">
-
-                                        {{
-                                            alert.timestamp.strftime(
-                                                '%H:%M:%S'
-                                            )
-                                            if alert.timestamp
-                                            else '-'
-                                        }}
-
+                                    <div class="text-[11px] text-slate-400 font-mono">
+                                        {{ (alert.timestamp|wib).strftime('%H:%M:%S') if alert.timestamp else '-' }} WIB
                                     </div>
-
                                 </td>
-
 
                                 <!-- LEVEL -->
-
                                 <td>
-
                                     {% if alert.level == 'CRITICAL' %}
-
-                                        <span class="badge bg-danger">
-                                            <i class="bi bi-shield-fill-exclamation me-1"></i> CRITICAL
+                                        <span class="badge bg-red-500/20 text-red-400 border border-red-500/30 rounded-full px-2.5 py-1 font-mono font-bold text-[11px]">
+                                            🔴 CRITICAL
                                         </span>
-
                                     {% elif alert.level == 'HIGH' %}
-
-                                        <span class="badge bg-danger">
-                                            <i class="bi bi-exclamation-circle-fill me-1"></i> HIGH
+                                        <span class="badge bg-orange-500/20 text-orange-400 border border-orange-500/30 rounded-full px-2.5 py-1 font-mono font-bold text-[11px]">
+                                            🟠 HIGH
                                         </span>
-
                                     {% else %}
-
-                                        <span class="badge bg-warning text-dark">
-                                            <i class="bi bi-exclamation-triangle-fill me-1"></i> WARNING
+                                        <span class="badge bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-full px-2.5 py-1 font-mono font-bold text-[11px]">
+                                            🟡 WARNING
                                         </span>
-
                                     {% endif %}
-
                                 </td>
-
 
                                 <!-- SITE -->
-
                                 <td>
-
                                     {% if log and log.site %}
-
-                                        <div class="fw-semibold">
-                                            {{ log.site.site_name }}
-                                        </div>
-
-                                        <small class="text-muted">
-                                            {{ log.site.site_id }}
-                                        </small>
-
+                                        <div class="font-semibold text-white">{{ log.site.site_name }}</div>
+                                        <span class="badge bg-slate-950 text-cyan-400 border border-cyan-500/30 font-mono text-[10px]">{{ log.site.site_id }}</span>
                                     {% elif log %}
-
-                                        {{ log.site_id or '-' }}
-
+                                        <span class="font-mono text-cyan-400">{{ log.site_id or '-' }}</span>
                                     {% else %}
-
-                                        -
-
+                                        <span class="text-slate-500">-</span>
                                     {% endif %}
-
                                 </td>
-
 
                                 <!-- TEKNISI -->
-
                                 <td>
-
                                     {% if log and log.technician %}
-
-                                        <div class="fw-semibold">
-                                            {{ log.technician.name }}
-                                        </div>
-
-                                        <small class="text-muted">
-                                            {{ log.technician.technician_id }}
-                                        </small>
-
+                                        <div class="font-bold text-white">{{ log.technician.name }}</div>
+                                        <div class="text-[10px] text-slate-400 font-mono">{{ log.technician.technician_id }}</div>
                                     {% else %}
-
-                                        <span class="text-muted">
-                                            Tidak dikenali
-                                        </span>
-
+                                        <span class="text-slate-500">Tidak dikenali</span>
                                     {% endif %}
-
                                 </td>
-
 
                                 <!-- ACCESS -->
-
                                 <td>
-
                                     {% if log and log.access_type %}
-
-                                        <span class="badge bg-light text-dark">
+                                        <span class="badge bg-slate-950 text-slate-300 border border-white/10 font-mono text-[10px] px-2 py-0.5 rounded">
                                             {{ log.access_type }}
                                         </span>
-
                                     {% else %}
-
-                                        -
-
+                                        <span class="text-slate-500">-</span>
                                     {% endif %}
-
                                 </td>
-
 
                                 <!-- REASON -->
-
                                 <td>
-
                                     {% if log and log.reason_code %}
-
-                                        <code>
+                                        <span class="badge bg-slate-950 text-red-400 border border-red-500/30 font-mono text-[10px] px-2 py-0.5 rounded">
                                             {{ log.reason_code }}
-                                        </code>
-
+                                        </span>
                                     {% else %}
-
-                                        -
-
+                                        <span class="text-slate-500">-</span>
                                     {% endif %}
-
                                 </td>
-
 
                                 <!-- MESSAGE -->
-
                                 <td>
-
-                                    <small>
+                                    <div class="text-slate-300 max-w-xs text-xs">
                                         {{ alert.message or '-' }}
-                                    </small>
-
+                                    </div>
                                 </td>
 
-
                                 <!-- ACTION -->
-
-                                <td>
-
-                                    {% if log and log.evidence_image %}
-
+                                <td class="pe-4 text-center">
+                                    {% if log and has_access_evidence(log) %}
                                         <button
                                             type="button"
-                                            class="btn btn-sm btn-outline-primary"
+                                            class="btn btn-sm btn-outline-info py-1 px-2.5 rounded-lg text-cyan-400 border-cyan-500/40 hover:bg-cyan-500/10 text-xs font-semibold shadow-sm"
                                             data-bs-toggle="modal"
                                             data-bs-target="#evidenceModal{{ log.id }}"
                                         >
-                                            <i class="bi bi-image me-1"></i> Foto
+                                            <i class="bi bi-camera-fill me-1"></i> Foto
                                         </button>
-
+                                    {% else %}
+                                        <span class="text-slate-500">-</span>
                                     {% endif %}
-
                                 </td>
-
                             </tr>
-
                         {% endfor %}
-
                         </tbody>
-
                     </table>
-
                 </div>
-
             {% else %}
-
-                <div class="text-center py-5 text-muted">
-
-                    <div class="fs-1">
-                        OK
-                    </div>
-
-                    <div class="fw-semibold mt-2">
-                        Tidak ada security alert.
-                    </div>
-
-                    <div class="small">
-                        Sistem tidak mendeteksi aktivitas mencurigakan hari ini.
-                    </div>
-
+                <div class="text-center py-5 text-slate-500">
+                    <i class="bi bi-shield-check fs-2 text-emerald-400 d-block mb-2"></i>
+                    <div class="font-bold text-white text-sm">Tidak ada security alert aktif.</div>
+                    <div class="text-xs text-slate-400 mt-1">Sistem tidak mendeteksi anomali atau ancaman keamanan saat ini.</div>
                 </div>
-
             {% endif %}
-
         </div>
-
     </div>
-
 </div>
 
-
-<!-- =====================================================
-     FOTO BUKTI
-====================================================== -->
-
+<!-- MODAL FOTO BUKTI -->
 {% if alerts %}
-
     {% for alert in alerts %}
-
         {% set log = alert.log %}
-
-        {% if log and log.evidence_image %}
-
-            <div
-                class="modal fade"
-                id="evidenceModal{{ log.id }}"
-                tabindex="-1"
-                aria-hidden="true"
-            >
-
-                <div class="modal-dialog modal-lg modal-dialog-centered">
-
-                    <div class="modal-content">
-
-                        <div class="modal-header">
-
-                            <h5 class="modal-title fw-bold">
-                                <i class="bi bi-shield-exclamation me-2"></i>Bukti Security Alert
-                            </h5>
-
-                            <button
-                                type="button"
-                                class="btn-close"
-                                data-bs-dismiss="modal"
-                            ></button>
-
+        {% if log and has_access_evidence(log) %}
+            <div class="modal fade" id="evidenceModal{{ log.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content bg-slate-900 border border-white/10 rounded-2xl text-slate-100 shadow-2xl">
+                        <div class="modal-header border-b border-white/10 px-4 py-3">
+                            <h6 class="modal-title font-bold text-red-400 flex items-center gap-2">
+                                <i class="bi bi-shield-exclamation"></i> Bukti Peringatan Keamanan #{{ log.id }}
+                            </h6>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                         </div>
-
-
-                        <div class="modal-body text-center">
-
+                        <div class="modal-body text-center p-4">
                             <img
                                 src="{{ url_for('access_evidence', log_id=log.id) }}"
                                 alt="Bukti security alert"
-                                class="img-fluid rounded shadow"
-                                style="max-height: 70vh;"
+                                class="img-fluid rounded-xl shadow border border-white/10"
+                                style="max-height: 60vh;"
                             >
-
-                            <div class="mt-3">
-
-                                {% if log.technician %}
-
-                                    <div>
-                                        <strong>Teknisi:</strong>
-                                        {{ log.technician.name }}
-                                    </div>
-
-                                {% endif %}
-
-                                {% if log.site %}
-
-                                    <div>
-                                        <strong>Site:</strong>
-                                        {{ log.site.site_name }}
-                                    </div>
-
-                                {% endif %}
-
-                                <div>
-                                    <strong>Alasan:</strong>
-                                    {{ log.reason_code or '-' }}
-                                </div>
-
+                            <div class="mt-3 text-xs text-slate-400">
+                                {% if log.technician %}<div>Teknisi: <strong class="text-white">{{ log.technician.name }}</strong></div>{% endif %}
+                                {% if log.site %}<div>Site: <strong class="text-white">{{ log.site.site_name }}</strong></div>{% endif %}
+                                <div>Alasan: <span class="font-mono text-red-400">{{ log.reason_code or '-' }}</span></div>
                             </div>
-
                         </div>
-
-
-                        <div class="modal-footer">
-
-                            <button
-                                type="button"
-                                class="btn btn-secondary"
-                                data-bs-dismiss="modal"
-                            >
-                                Tutup
-                            </button>
-
+                        <div class="modal-footer border-t border-white/10 bg-slate-950/60 px-4 py-3">
+                            <button type="button" class="btn btn-secondary btn-sm rounded-xl px-4" data-bs-dismiss="modal">Tutup</button>
                         </div>
-
                     </div>
-
                 </div>
-
             </div>
-
         {% endif %}
-
     {% endfor %}
-
 {% endif %}
-
 
 {% endblock %}

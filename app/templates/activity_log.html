@@ -1,8 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}
-Audit Trail - Activity Log
-{% endblock %}
+{% block title %}Log Aktivitas | Smart BTS Gateway{% endblock %}
 
 {% block content %}
 <div class="app-page">
@@ -66,7 +64,7 @@ Audit Trail - Activity Log
                         {% for log in logs %}
                         <tr>
                             <td>{{ log.id }}</td>
-                            <td><small>{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}</small></td>
+                            <td><small>{{ (log.timestamp|wib).strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '-' }}</small></td>
                             <td>{{ log.username or '<system>' }}</td>
                             <td>{{ log.action or '-' }}</td>
                             <td>{{ log.description or '-' }}</td>

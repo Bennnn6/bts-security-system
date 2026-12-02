@@ -103,7 +103,7 @@
                 <div class="text-xs text-red-100 hidden sm:block">
                     Site: <strong>{{ active_critical_alert.site.name if active_critical_alert.site else 'Site #' ~ active_critical_alert.site_id }}</strong> &bull;
                     {{ active_critical_alert.description or 'Akses paksaan (Duress) atau pembobolan shelter terdeteksi!' }}
-                    {% if active_critical_alert.timestamp %} &bull; {{ active_critical_alert.timestamp.strftime('%H:%M:%S') }} WIB{% endif %}
+                    {% if active_critical_alert.timestamp %} &bull; {{ (active_critical_alert.timestamp|wib).strftime('%H:%M:%S') }} WIB{% endif %}
                 </div>
             </div>
         </div>
@@ -196,20 +196,17 @@
         <main class="app-main">{% block content %}{% endblock %}</main>
 
         {% if request.endpoint != 'login' %}
-        <footer class="app-footer">
-            <div class="app-footer__inner">
-                <div class="app-footer__brand">
-                    <span class="text-primary fw-bold"><i class="bi bi-shield-check me-1"></i> BACS • Smart BTS Access Control System</span>
-                    <span class="text-muted d-none d-md-inline">&bull; Shelter Physical Security & Environmental Telemetry</span>
+        <footer class="app-footer py-3 px-4 bg-white border-t border-slate-200 text-slate-600 text-xs shadow-sm">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="text-blue-700 font-semibold"><i class="bi bi-shield-check me-1"></i> BACS Gateway</span>
+                    <span class="text-slate-300">&bull;</span>
+                    <span class="text-emerald-700 font-mono text-xs font-semibold"><i class="bi bi-circle-fill text-[8px] me-1"></i>System Online</span>
+                    <span class="text-slate-300 d-none d-sm-inline">&bull;</span>
+                    <span class="text-slate-600 d-none d-sm-inline font-mono text-xs font-medium">3FA (Face CNN + TOTP + GPS)</span>
                 </div>
-                <div class="app-footer__meta">
-                    <span class="app-footer__status"><i class="bi bi-circle-fill text-success small"></i> NOC Gateway Online</span>
-                    <span class="text-muted d-none d-sm-inline">&bull;</span>
-                    <span class="d-none d-sm-inline">Face ID + TOTP 2FA</span>
-                    <span class="text-muted d-none d-md-inline">&bull;</span>
-                    <span class="d-none d-md-inline">ISO/IEC 27001 Standard</span>
-                    <span class="text-muted">&bull;</span>
-                    <span class="text-muted">&copy; 2026 Tugas Akhir & Enterprise Edition</span>
+                <div class="text-slate-500 text-xs font-medium">
+                    &copy; 2026 Smart BTS Access Control System
                 </div>
             </div>
         </footer>
@@ -326,6 +323,32 @@
                             }
                         }
                     }, 10000);
+                }
+            });
+        })();
+    </script>
+    <script>
+        // Tabel .table-mobile-cards tampil sebagai kartu di HP: isi label sel dari <th>.
+        (function () {
+            function labelTable(table) {
+                var headers = Array.prototype.map.call(
+                    table.querySelectorAll(':scope > thead th'),
+                    function (th) { return th.textContent.replace(/\s+/g, ' ').trim(); }
+                );
+                table.querySelectorAll(':scope > tbody > tr').forEach(function (tr) {
+                    Array.prototype.forEach.call(tr.children, function (td, i) {
+                        if (!td.hasAttribute('data-label')) {
+                            td.setAttribute('data-label', td.hasAttribute('colspan') ? '' : (headers[i] || ''));
+                        }
+                    });
+                });
+            }
+            document.querySelectorAll('table.table-mobile-cards').forEach(function (table) {
+                labelTable(table);
+                var tbody = table.querySelector(':scope > tbody');
+                if (tbody && 'MutationObserver' in window) {
+                    new MutationObserver(function () { labelTable(table); })
+                        .observe(tbody, { childList: true, subtree: false });
                 }
             });
         })();

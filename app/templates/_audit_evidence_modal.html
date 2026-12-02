@@ -167,7 +167,7 @@ window.showAuditEvidenceModal = function(logId, techName, siteName, timestamp, r
         if (totpStatus) {
             totpEl.textContent = totpStatus;
         } else if (String(reason || '').includes('DURESS')) {
-            totpEl.textContent = 'DURESS PIN (911911)';
+            totpEl.textContent = 'DURESS PIN';
             totpEl.className = 'font-mono text-red-400 font-bold truncate';
         } else if (isGranted) {
             totpEl.textContent = 'RFC 6238 VALID';

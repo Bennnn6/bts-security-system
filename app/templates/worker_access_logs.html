@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+
+{% block title %}Riwayat Akses Saya | Smart BTS Gateway{% endblock %}
 {% block content %}
 <div class="app-page p-3 p-md-4">
     <div class="card mb-4">
@@ -26,7 +28,7 @@
                     <tbody>
                         {% for log in my_access_logs %}
                         <tr>
-                            <td class="ps-4"><small class="text-muted font-monospace">{{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') }}</small></td>
+                            <td class="ps-4"><small class="text-muted font-monospace">{{ (log.timestamp|wib).strftime('%d/%m/%Y %H:%M:%S') }}</small></td>
                             <td>
                                 <strong class="text-dark">{{ log.site.site_name if log.site else (log.site_id or '-') }}</strong>
                                 <small class="text-muted d-block">{{ log.site_id }}</small>

@@ -37,7 +37,10 @@ from app.auth_helpers import (
     admin_required,
     technician_required,
     is_authenticated_user,
+    is_admin,
 )
+
+from app.api import api_admin_required, csrf_protected, get_client_ip
 
 from app import app, db
 
@@ -113,6 +116,26 @@ def _resolve_private_media(value, category):
 
     path = os.path.join(directory, filename)
     return path if os.path.isfile(path) else None
+
+
+WIB_OFFSET = timedelta(hours=7)
+
+
+@app.template_filter('wib')
+def to_wib(value):
+    """Timestamp database disimpan UTC (naive); tampilkan dalam WIB (UTC+7)."""
+    if not isinstance(value, datetime):
+        return value
+    return value + WIB_OFFSET
+
+
+@app.template_global()
+def has_access_evidence(log):
+    """True bila file foto bukti log akses benar-benar ada di disk."""
+    return bool(
+        log is not None
+        and _resolve_private_media(getattr(log, 'evidence_image', None), 'evidence')
+    )
 
 
 # =========================================================
@@ -350,7 +373,7 @@ def get_technician_state(
                 else None
             ),
             'last_access': (
-                latest.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+                to_wib(latest.timestamp).strftime('%Y-%m-%d %H:%M:%S')
                 if latest.timestamp
                 else None
             ),
@@ -415,7 +438,7 @@ def get_bulk_technician_states(technician_ids):
                     log.site.site_name if log.site else None
                 ),
                 'last_access': (
-                    log.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+                    to_wib(log.timestamp).strftime('%Y-%m-%d %H:%M:%S')
                     if log.timestamp
                     else None
                 ),
@@ -592,7 +615,7 @@ def build_site_metrics(sites):
             'inside_count': inside_count,
             'security_status': security_status,
             'last_access': (
-                last_access.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+                to_wib(last_access.timestamp).strftime('%Y-%m-%d %H:%M:%S')
                 if last_access and last_access.timestamp
                 else None
             ),
@@ -613,8 +636,9 @@ def build_site_metrics(sites):
 
 _login_fail_store = {}
 _login_fail_lock = __import__('threading').Lock()  # B11 FIX: Thread-safe access
-LOGIN_MAX_FAILURES = 3  # Spesifikasi S-04: Maksimal 3x percobaan login
-LOGIN_LOCKOUT_SECONDS = 60  # Spesifikasi S-04: Lockout 60 detik
+# Spesifikasi S-04 (default 3x gagal / lockout 60 detik), bisa diatur lewat .env
+LOGIN_MAX_FAILURES = int(app.config.get('LOGIN_MAX_FAILURES', 3))
+LOGIN_LOCKOUT_SECONDS = int(app.config.get('LOGIN_LOCKOUT_SECONDS', 60))
 LOGIN_WINDOW_MINUTES = 3
 
 
@@ -688,6 +712,15 @@ def _record_login_failure(ip):
             )
         except Exception:
             pass
+
+
+def _login_throttle_key(username, scope='login'):
+    """
+    Kunci lockout per IP klien + username. Di balik tunnel/proxy semua
+    request bisa datang dari 127.0.0.1, jadi tanpa username satu penyerang
+    akan mengunci semua pengguna sekaligus.
+    """
+    return f"{scope}|{get_client_ip()}|{str(username or '').strip().lower()}"
 
 
 def _reset_login_failures(ip):
@@ -766,8 +799,8 @@ def login():
         # BRUTE FORCE CHECK
         # -------------------------------------------------
 
-        client_ip = (
-            request.remote_addr or '127.0.0.1'
+        client_ip = _login_throttle_key(
+            request.form.get('username', '')
         )
 
         is_locked, seconds_left = _check_login_brute_force(client_ip)
@@ -952,7 +985,7 @@ def login():
                 username=(username or 'Unknown'),
                 action='LOGIN_FAILED',
                 description=(
-                    f'Percobaan login gagal dari IP {client_ip}.'
+                    f'Percobaan login gagal dari IP {get_client_ip()}.'
                 ),
                 incident_level='WARNING'
             )
@@ -977,10 +1010,9 @@ def login():
                 'danger'
             )
 
-    client_ip = request.remote_addr or '127.0.0.1'
-    is_locked, seconds_left = _check_login_brute_force(client_ip)
-    fail_count = _login_fail_store.get(client_ip, {}).get('count', 0) if not is_locked else LOGIN_MAX_FAILURES
-    attempts_left = max(0, LOGIN_MAX_FAILURES - fail_count) if not is_locked else 0
+    # Lockout dicatat per username, jadi halaman GET belum tahu sisa percobaan.
+    is_locked, seconds_left = False, 0
+    attempts_left = LOGIN_MAX_FAILURES
 
     return render_template(
         'login.html',
@@ -1124,6 +1156,14 @@ def dashboard():
         == 'DENIED'
     )
 
+    # Sama dengan aturan halaman Security Alerts: WARNING/HIGH/CRITICAL hari ini.
+    incidents_today = sum(
+        1
+        for log in logs_today
+        if str(log.incident_level or '').upper()
+        in ('WARNING', 'HIGH', 'CRITICAL')
+    )
+
     # -----------------------------------------------------
     # TECH STATES
     # -----------------------------------------------------
@@ -1229,7 +1269,9 @@ def dashboard():
 
         chart_labels.append(day_start.strftime('%d/%m'))
         chart_granted.append(sum(1 for log in day_logs if str(log.access_result).upper() == 'GRANTED'))
-        chart_denied.append(sum(1 for log in day_logs if str(log.access_result).upper() == 'DENIED'))
+        # PENDING = percobaan yang tidak pernah diselesaikan; tabel dashboard
+        # menampilkannya sebagai DENIED, jadi grafik menghitungnya sama.
+        chart_denied.append(sum(1 for log in day_logs if str(log.access_result).upper() != 'GRANTED'))
         chart_incidents.append(sum(1 for log in day_logs if str(log.incident_level).upper() in ('WARNING', 'HIGH', 'CRITICAL')))
 
     map_sites = []
@@ -1299,6 +1341,7 @@ def dashboard():
         chart_incidents=chart_incidents,
         chart_period_label=chart_period_label,
         incident_counts=incident_counts,
+        incidents_today=incidents_today,
         top_sites_labels=top_sites_labels,
         top_sites_values=top_sites_values,
         total_access_all=total_access_all,
@@ -2510,6 +2553,37 @@ def bts_sites():
 
 
 # =========================================================
+# VALIDASI KOORDINAT SITE
+# =========================================================
+
+def _parse_site_coordinates(latitude, longitude):
+    """
+    Return (lat, lon) bila valid, atau None bila kosong/tidak valid.
+    Latitude harus -90..90 dan longitude -180..180.
+    """
+    try:
+        lat = float(str(latitude).strip())
+        lon = float(str(longitude).strip())
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    return lat, lon
+
+
+def _site_coordinate_error(latitude, longitude):
+    """Pesan error untuk form site; koordinat boleh kosong keduanya."""
+    if not str(latitude or '').strip() and not str(longitude or '').strip():
+        return None
+    if _parse_site_coordinates(latitude, longitude) is None:
+        return (
+            'Koordinat tidak valid. Latitude harus antara -90 dan 90, '
+            'longitude antara -180 dan 180 (contoh: -6.9714, 107.6314).'
+        )
+    return None
+
+
+# =========================================================
 # ADD BTS SITE
 # =========================================================
 
@@ -2570,6 +2644,19 @@ def add_bts_site():
 
         flash(
             'Nama Site wajib diisi.',
+            'danger'
+        )
+
+        return redirect(
+            url_for('bts_sites')
+        )
+
+    coordinate_error = _site_coordinate_error(latitude, longitude)
+
+    if coordinate_error:
+
+        flash(
+            coordinate_error,
             'danger'
         )
 
@@ -2701,6 +2788,25 @@ def edit_bts_site(
 
         flash(
             'Site ID sudah digunakan.',
+            'danger'
+        )
+
+        return redirect(
+            url_for(
+                'edit_bts_site',
+                site_id=site.id
+            )
+        )
+
+    coordinate_error = _site_coordinate_error(
+        request.form.get('latitude', site.latitude),
+        request.form.get('longitude', site.longitude),
+    )
+
+    if coordinate_error:
+
+        flash(
+            coordinate_error,
             'danger'
         )
 
@@ -2902,7 +3008,8 @@ def access_simulation():
     return render_template(
         'access_simulation.html',
         sites=sites,
-        technicians=technicians
+        technicians=technicians,
+        show_chaos_panel=is_admin()
     )
 
 
@@ -3002,10 +3109,14 @@ def kiosk_provision():
     """
     Aktivasi satu perangkat (tablet) sebagai terminal kiosk untuk satu site.
     """
-    client_ip = request.remote_addr or '127.0.0.1'
+    client_ip = get_client_ip()
+    throttle_key = _login_throttle_key(
+        request.form.get('username', '').strip() or 'kiosk-pin',
+        scope='kiosk',
+    )
     site_id_raw = request.form.get('site_id', '').strip()
 
-    is_locked, seconds_left = _check_login_brute_force(client_ip)
+    is_locked, seconds_left = _check_login_brute_force(throttle_key)
     if is_locked:
         flash(
             'Terlalu banyak percobaan gagal. '
@@ -3028,7 +3139,7 @@ def kiosk_provision():
             authorized_by = f'admin {admin.username}'
 
     if not authorized_by:
-        _record_login_failure(client_ip)
+        _record_login_failure(throttle_key)
         db.session.add(
             ActivityLog(
                 username=(username or 'KIOSK'),
@@ -3049,7 +3160,7 @@ def kiosk_provision():
         flash('Site ID tidak ditemukan.', 'warning')
         return render_template('kiosk_provision.html', site_id=site_id_raw), 404
 
-    _reset_login_failures(client_ip)
+    _reset_login_failures(throttle_key)
 
     session['is_kiosk'] = True
     session['kiosk_provisioned'] = True
@@ -3414,7 +3525,7 @@ def export_access_logs():
             number,
 
             (
-                log.timestamp.strftime(
+                to_wib(log.timestamp).strftime(
                     '%Y-%m-%d %H:%M:%S'
                 )
                 if log.timestamp
@@ -3691,7 +3802,7 @@ def download_berita_acara_pdf(log_id):
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor('#0F172A'), spaceAfter=10))
 
     story.append(Paragraph("BERITA ACARA AKSES GERBANG SITE BTS", title_style))
-    baa_num = f"Nomor: BAA/BTS/{log.site_id}/{log.timestamp.strftime('%Y%m%d')}/{log.id:04d}"
+    baa_num = f"Nomor: BAA/BTS/{log.site_id}/{to_wib(log.timestamp).strftime('%Y%m%d')}/{log.id:04d}"
     story.append(Paragraph(baa_num, subtitle_style))
 
     # I. DATA SITE
@@ -3748,7 +3859,7 @@ def download_berita_acara_pdf(log_id):
     res_text = f"<b><font color='{result_color}'>{log.access_result} ({'DIIZINKAN' if log.access_result == 'GRANTED' else 'DITOLAK'})</font></b>"
 
     auth_rows = [
-        [Paragraph("Waktu Permintaan", cell_bold), Paragraph(log.timestamp.strftime('%d/%m/%Y %H:%M:%S WIB'), cell_val)],
+        [Paragraph("Waktu Permintaan", cell_bold), Paragraph(to_wib(log.timestamp).strftime('%d/%m/%Y %H:%M:%S WIB'), cell_val)],
         [Paragraph("Jenis Akses", cell_bold), Paragraph(str(log.access_type), cell_val)],
         [Paragraph("Face Biometric Result", cell_bold), Paragraph(f"{log.face_result or '-'} (Distance: {log.face_distance:.3f})" if log.face_distance else str(log.face_result or '-'), cell_val)],
         [Paragraph("Anti-Spoofing / Liveness", cell_bold), Paragraph("BLOCKED (Foto Palsu Terdeteksi)" if 'SPOOF' in (log.reason_code or '') else "PASSED (Live Face Verified)", cell_val)],
@@ -3785,7 +3896,7 @@ def download_berita_acara_pdf(log_id):
     doc.build(story)
     output.seek(0)
 
-    filename = f"Berita_Acara_Akses_{log.site_id}_{log.timestamp.strftime('%Y%m%d')}_{log.id:04d}.pdf"
+    filename = f"Berita_Acara_Akses_{log.site_id}_{to_wib(log.timestamp).strftime('%Y%m%d')}_{log.id:04d}.pdf"
     return send_file(
         output,
         as_attachment=True,
@@ -4006,8 +4117,8 @@ def download_berita_acara_pekerjaan_pdf(wo_id):
         [Paragraph("Nomor Tiket SPK", cell_bold), Paragraph(str(wo.ticket_number), cell_val)],
         [Paragraph("Tujuan / Scope Kerja", cell_bold), Paragraph(str(wo.purpose), cell_val)],
         [Paragraph("Tanggal Terjadwal", cell_bold), Paragraph(wo.scheduled_date.strftime('%d/%m/%Y') if wo.scheduled_date else '-', cell_val)],
-        [Paragraph("Waktu Dimulai", cell_bold), Paragraph(wo.started_at.strftime('%d/%m/%Y %H:%M:%S WIB') if wo.started_at else '-', cell_val)],
-        [Paragraph("Waktu Diselesaikan", cell_bold), Paragraph(wo.completed_at.strftime('%d/%m/%Y %H:%M:%S WIB') if wo.completed_at else '-', cell_val)],
+        [Paragraph("Waktu Dimulai", cell_bold), Paragraph(to_wib(wo.started_at).strftime('%d/%m/%Y %H:%M:%S WIB') if wo.started_at else '-', cell_val)],
+        [Paragraph("Waktu Diselesaikan", cell_bold), Paragraph(to_wib(wo.completed_at).strftime('%d/%m/%Y %H:%M:%S WIB') if wo.completed_at else '-', cell_val)],
         [Paragraph("Status Akhir", cell_bold), Paragraph(f"<b><font color='#10B981'>{wo.status}</font></b>", cell_val)],
         [Paragraph("Catatan Penyelesaian", cell_bold), Paragraph(str(wo.completion_note or 'Pekerjaan selesai sesuai SOP.'), cell_val)],
         [Paragraph("Verifikator NOC", cell_bold), Paragraph(str(wo.verified_by or 'NOC Automatic Compliance'), cell_val)],
@@ -4118,7 +4229,7 @@ def export_logs():
             number,
 
             (
-                log.timestamp.strftime(
+                to_wib(log.timestamp).strftime(
                     '%Y-%m-%d %H:%M:%S'
                 )
                 if log.timestamp
@@ -4699,11 +4810,10 @@ def bts_map():
     map_sites = []
 
     for site in sites:
-        try:
-            latitude = float(site.latitude)
-            longitude = float(site.longitude)
-        except (TypeError, ValueError):
+        coordinates = _parse_site_coordinates(site.latitude, site.longitude)
+        if coordinates is None:
             continue
+        latitude, longitude = coordinates
 
         logs = AccessLog.query.filter(
             AccessLog.site_id == site.site_id,
@@ -4743,7 +4853,7 @@ def bts_map():
             'incident_count': incident_count,
             'critical_today': critical_today,
             'inside_count': 0,
-            'last_access': last.timestamp.strftime('%d/%m/%Y %H:%M') if last and last.timestamp else None,
+            'last_access': to_wib(last.timestamp).strftime('%d/%m/%Y %H:%M') if last and last.timestamp else None,
             'last_access_type': last.access_type if last else None,
         })
 
@@ -4971,7 +5081,7 @@ def export_work_orders_format(format):
                 wo.technician_name or '-',
                 wo.purpose,
                 wo.status,
-                wo.completed_at.strftime('%d/%m/%Y %H:%M') if wo.completed_at else '-'
+                to_wib(wo.completed_at).strftime('%d/%m/%Y %H:%M') if wo.completed_at else '-'
             ])
         table = Table(data, repeatRows=1)
         table.setStyle(TableStyle([
@@ -5470,7 +5580,8 @@ def mobile_qr_image():
 # =========================================================
 
 @app.route('/api/simulate/door-forced', methods=['POST'])
-@login_required_any
+@api_admin_required
+@csrf_protected
 def simulate_door_forced():
     data = request.get_json(silent=True) or {}
     site_id = str(data.get('site_id') or 'BTS-BOJONG').strip()
@@ -5524,7 +5635,8 @@ def simulate_door_forced():
     })
 
 @app.route('/api/simulate/duress', methods=['POST'])
-@login_required_any
+@api_admin_required
+@csrf_protected
 def simulate_duress():
     data = request.get_json(silent=True) or {}
     site_id = str(data.get('site_id') or 'BTS-BOJONG').strip()
@@ -5544,7 +5656,7 @@ def simulate_duress():
         incident_level='CRITICAL',
         otp_result='DURESS_TRIGGERED',
         device_id='KEYPAD_SOLENOID_01',
-        description=f'[SILENT DURESS ALARM] Teknisi {tech_name} memasukkan kode darurat 911911 pada site {site_name}! Gerbang dibuka normal untuk keselamatan sandera.',
+        description=f'[SILENT DURESS ALARM] Teknisi {tech_name} memasukkan PIN duress pada site {site_name}! Gerbang dibuka normal untuk keselamatan sandera.',
         gate_status='OPEN'
     )
     db.session.add(log)
@@ -5553,7 +5665,7 @@ def simulate_duress():
     try:
         from app.notifications import send_telegram_alert
         send_telegram_alert(
-            f"🚨 <b>CRITICAL ALARM: SILENT DURESS PIN (911911)!</b>\n\n"
+            f"🚨 <b>CRITICAL ALARM: SILENT DURESS PIN!</b>\n\n"
             f"<b>Site:</b> {site_name} ({site_id})\n"
             f"<b>Teknisi:</b> {tech_name} ({tech_id})\n"
             f"<b>Waktu:</b> {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')} UTC\n"
@@ -5581,7 +5693,7 @@ def simulate_duress():
         'reason': 'SILENT_DURESS_ALARM',
         'gate_status': 'OPEN',
         'gate_open_seconds': 5,
-        'message': f'Silent Duress PIN 911911 berhasil dipicu. Gerbang dibuka normal, sinyal darurat dikirim ke NOC & Telegram.',
+        'message': f'Silent Duress PIN berhasil dipicu. Gerbang dibuka normal, sinyal darurat dikirim ke NOC & Telegram.',
         'incident_level': 'CRITICAL',
         'site_id': site_id
     })

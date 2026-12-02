@@ -1,4 +1,5 @@
 import os
+import secrets
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
@@ -11,9 +12,11 @@ class Config:
     # SECRET KEY
     # =====================================================
 
-    SECRET_KEY = os.environ.get(
-        'SECRET_KEY',
-        'bts-security-system-secret-key-change-this'
+    # Tanpa SECRET_KEY di .env, pakai kunci acak per proses (bukan nilai
+    # yang tertulis di kode). Semua sesi login akan reset saat server restart.
+    SECRET_KEY = (
+        os.environ.get('SECRET_KEY', '').strip()
+        or secrets.token_hex(32)
     )
 
     # =====================================================
@@ -117,7 +120,7 @@ class Config:
 
     # Silent Duress Code (Emergency Duress PIN)
     # Kosong berarti fitur duress dinonaktifkan sampai pemilik memasang PIN unik.
-    DURESS_PIN = os.environ.get('DURESS_PIN', '911911').strip() or '911911'
+    DURESS_PIN = os.environ.get('DURESS_PIN', '').strip()
 
     # Token perangkat sensor fisik. Jangan gunakan endpoint sensor dari browser kiosk.
     GATE_SENSOR_TOKEN = os.environ.get('GATE_SENSOR_TOKEN', '').strip()

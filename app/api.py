@@ -3878,7 +3878,7 @@ def noc_active_personnel():
                 "site_id": log.site_id,
                 "site_name": site.site_name if site else log.site_id,
                 "location": site.location if site else "-",
-                "check_in_time": log.timestamp.strftime("%H:%M:%S"),
+                "check_in_time": (log.timestamp + timedelta(hours=7)).strftime("%H:%M:%S"),
                 "duration_str": f"{hours}j {mins}m",
                 "duration_minutes": diff_seconds // 60,
                 "is_overstay": is_overstay,

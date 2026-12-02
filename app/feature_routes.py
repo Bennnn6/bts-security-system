@@ -2162,7 +2162,7 @@ def get_active_shelter_stays():
                 "phone": tech.phone or "-",
                 "site_id": latest.site_id,
                 "site_name": site.site_name if site else latest.site_id,
-                "entry_time": latest.timestamp.strftime("%d/%m/%Y %H:%M:%S"),
+                "entry_time": (latest.timestamp + timedelta(hours=7)).strftime("%d/%m/%Y %H:%M:%S"),
                 "duration_minutes": duration_minutes,
                 "duration_formatted": dur_str,
                 "is_overstay": is_overstay,

@@ -131,6 +131,9 @@ def set_security_headers(response):
     response.headers['X-XSS-Protection'] = '1; mode=block'
     response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
     response.headers['Permissions-Policy'] = 'geolocation=(self), microphone=(), camera=(self)'
+    # sw.js ada di /static/, tapi harus mengontrol seluruh aplikasi (scope '/').
+    if request.path == '/static/sw.js':
+        response.headers['Service-Worker-Allowed'] = '/'
     return response
 
 

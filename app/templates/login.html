@@ -1,38 +1,45 @@
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart BTS Access Gateway | Login Portal 3FA Zero Trust</title>
+    <title>Login | Smart BTS Gateway</title>
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='icons/bacs_app.ico') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/bacs_app.png') }}">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
-    <meta name="theme-color" content="#0B1120">
+    <meta name="theme-color" content="#1A3D64">
     <meta name="csrf-token" content="{{ csrf_token }}">
 
-    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <!-- Tema mengikuti pilihan yang sama dengan halaman aplikasi (localStorage 'theme') -->
+    <script>
+        (function () {
+            var theme = 'light';
+            try { theme = localStorage.getItem('theme') || 'light'; } catch (e) {}
+            if (theme === 'dark') document.documentElement.classList.add('dark');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <!-- Bootstrap Icons CDN -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-    <!-- Tailwind CSS Play CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
             theme: {
                 extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
                     colors: {
-                        slate: {
-                            850: '#151e2e',
-                            950: '#070d18'
+                        brand: {
+                            50: '#EEF3F8',
+                            100: '#DCE6F0',
+                            500: '#2A5A8C',
+                            600: '#1A3D64',
+                            700: '#143150',
+                            800: '#0C2B4E',
                         }
                     }
                 }
@@ -40,396 +47,294 @@
         };
     </script>
 
-    <style>
-        /* Anti-White Margin & Full Viewport Enforcement */
-        html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 100% !important;
-            min-height: 100vh !important;
-            background-color: #0B1120 !important;
-            overflow-x: hidden !important;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: #f1f5f9;
-        }
-
-        /* Pulse dot indicator */
-        .pulse-dot {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #10B981;
-            box-shadow: 0 0 10px #10B981;
-            animation: pulseGlow 1.8s infinite;
-        }
-
-        @keyframes pulseGlow {
-            0% { transform: scale(0.9); opacity: 0.8; }
-            50% { transform: scale(1.3); opacity: 1; }
-            100% { transform: scale(0.9); opacity: 0.8; }
+    <style type="text/tailwindcss">
+        @layer components {
+            .field {
+                @apply w-full h-11 rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-[15px] text-slate-900
+                       placeholder:text-slate-400 outline-none transition
+                       focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15
+                       dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500
+                       dark:focus:border-sky-400 dark:focus:ring-sky-400/15;
+            }
+            .role-tab {
+                @apply h-9 rounded-md text-sm font-medium transition flex items-center justify-center gap-2;
+            }
+            .role-tab-active {
+                @apply bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white;
+            }
+            .role-tab-idle {
+                @apply text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
+            }
         }
     </style>
 </head>
-<body class="bg-[#0B1120] text-slate-100 min-h-screen w-full m-0 p-0 overflow-x-hidden select-none">
+<body class="min-h-screen bg-white text-slate-900 antialiased dark:bg-[#0E1726] dark:text-slate-100 font-sans">
 
-    <!-- Flask Flashed Messages Toast Stack (Floating Top-Right) -->
+    <!-- Notifikasi -->
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-md w-full px-4 pointer-events-none">
+            <div class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-full max-w-sm px-4 pointer-events-none">
                 {% for category, message in messages %}
                     {% set is_err = category in ['error', 'danger'] %}
                     {% set is_warn = category in ['warning', 'warn'] %}
-                    <div class="pointer-events-auto flex items-center gap-3 p-3.5 rounded-xl border shadow-2xl backdrop-blur-xl text-xs font-medium {{ 'bg-red-950/85 text-red-200 border-red-500/30' if is_err else ('bg-amber-950/85 text-amber-200 border-amber-500/30' if is_warn else 'bg-emerald-950/85 text-emerald-200 border-emerald-500/30') }}">
-                        <i class="bi {{ 'bi-exclamation-octagon-fill text-red-400' if is_err else ('bi-exclamation-triangle-fill text-amber-400' if is_warn else 'bi-check-circle-fill text-emerald-400') }} text-base flex-shrink-0"></i>
-                        <span class="flex-grow">{{ message }}</span>
+                    <div role="alert" class="pointer-events-auto flex items-start gap-3 rounded-lg border px-4 py-3 text-sm shadow-lg
+                        {{ 'bg-red-50 text-red-800 border-red-200 dark:bg-red-950 dark:text-red-200 dark:border-red-900' if is_err
+                           else ('bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-900' if is_warn
+                           else 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700') }}">
+                        <i class="bi {{ 'bi-exclamation-circle-fill text-red-500' if is_err else ('bi-exclamation-triangle-fill text-amber-500' if is_warn else 'bi-check-circle-fill text-emerald-500') }} mt-0.5"></i>
+                        <span>{{ message }}</span>
                     </div>
                 {% endfor %}
             </div>
         {% endif %}
     {% endwith %}
 
-    <!-- Asymmetric Split Screen 2-Column Full Viewport Wrapper -->
-    <div class="w-screen min-h-screen flex flex-col lg:flex-row bg-[#0B1120] text-slate-100 relative overflow-hidden">
+    <div class="min-h-screen grid lg:grid-cols-2">
 
-        <!-- Ambient Cyan & Blue Radial Glow Background -->
-        <div class="absolute -top-40 -left-40 w-[30rem] h-[30rem] bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-40 -right-40 w-[30rem] h-[30rem] bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
+        <!-- ================= KOLOM FORM ================= -->
+        <main class="flex flex-col px-6 py-6 sm:px-10 lg:px-16 xl:px-24">
 
-        <!-- =========================================================
-             PANEL KIRI: TOWER HERO & SPESIFIKASI 3FA (DESKTOP)
-             Hidden on Mobile (hidden lg:flex)
-        ========================================================= -->
-        <div class="hidden lg:flex lg:w-7/12 relative flex-col justify-between p-12 xl:p-14 overflow-hidden border-r border-white/5 z-10">
-            
-            <!-- Background Tower Image with Layered Dark Gradient Overlay -->
-            <div class="absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
-                 style="background-image: url('{{ url_for('static', filename='img/tower_bts.jpeg') }}'); filter: brightness(0.55);">
-            </div>
-            <div class="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/80 to-[#0B1120]/75 backdrop-blur-[1px]"></div>
-            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_var(--tw-gradient-stops))] from-cyan-500/15 via-transparent to-transparent"></div>
-
-            <!-- Top Brand Header -->
-            <div class="relative z-10">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-900/70 border border-white/10 backdrop-blur-xl mb-4 shadow-lg shadow-black/30">
-                    <i class="bi bi-shield-check text-cyan-400 text-sm"></i>
-                    <span class="text-xs font-mono font-semibold tracking-wider text-cyan-300 uppercase">BACS ENTERPRISE &bull; ZERO TRUST 3FA</span>
-                </div>
-                <h1 class="text-4xl xl:text-5xl font-extrabold tracking-tight text-white leading-tight">
-                    Smart BTS <br>
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-400">
-                        Access Gateway
-                    </span>
-                </h1>
-                <p class="mt-3 text-slate-300 text-sm max-w-xl leading-relaxed">
-                    Sistem kontrol &amp; pemantauan akses fisik shelter menara BTS berbasis <strong>3-Factor Authentication (3FA)</strong>: Biometrik CNN 128-D, OTP RFC 6238 tersinkronisasi Work Order, dan penguncian spasial Geofencing Haversine &le; 30m.
-                </p>
-            </div>
-
-            <!-- 4 Bento Specification Cards (Smooth Border & Backdrop Blur) -->
-            <div class="relative z-10 grid grid-cols-2 gap-3.5 my-6 max-w-xl">
-                <!-- Card 1: Biometrik CNN -->
-                <div class="p-3.5 rounded-xl bg-slate-900/50 border border-white/10 backdrop-blur-xl hover:border-cyan-500/40 transition-all duration-300 shadow-lg shadow-black/20">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="p-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/20 text-cyan-400 text-sm">
-                            <i class="bi bi-person-bounding-box"></i>
-                        </span>
-                        <span class="text-xs font-bold text-slate-200">Biometrik CNN 128-D</span>
+            <header class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-brand-600 text-white flex items-center justify-center">
+                        <i class="bi bi-shield-lock-fill"></i>
                     </div>
-                    <p class="text-[11px] text-slate-400 leading-normal">
-                        Target akurasi &ge; 95% &amp; waktu respon &le; 5 dtk dengan <em>anti-spoofing liveness detection</em>.
+                    <div class="leading-tight">
+                        <div class="font-semibold text-slate-900 dark:text-white">BACS Enterprise</div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Smart BTS Access Gateway</div>
+                    </div>
+                </div>
+                <button type="button" id="loginThemeToggle" aria-label="Ganti tema terang/gelap"
+                        class="w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition">
+                    <i class="bi bi-moon dark:hidden"></i>
+                    <i class="bi bi-sun hidden dark:inline"></i>
+                </button>
+            </header>
+
+            <div class="flex-1 flex items-center">
+                <div class="w-full max-w-sm mx-auto py-10">
+
+                    <h1 class="text-2xl sm:text-[28px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                        Masuk ke akun Anda
+                    </h1>
+                    <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                        Pilih peran Anda, lalu masukkan username dan kata sandi.
                     </p>
-                </div>
 
-                <!-- Card 2: TOTP + WO -->
-                <div class="p-3.5 rounded-xl bg-slate-900/50 border border-white/10 backdrop-blur-xl hover:border-blue-500/40 transition-all duration-300 shadow-lg shadow-black/20">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="p-1.5 rounded-lg bg-blue-950/60 border border-blue-500/20 text-blue-400 text-sm">
-                            <i class="bi bi-key-fill"></i>
-                        </span>
-                        <span class="text-xs font-bold text-slate-200">Otentikasi TOTP + WO</span>
+                    <!-- Pilihan peran -->
+                    <div class="mt-7 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800/80" role="tablist" aria-label="Peran pengguna">
+                        <button type="button" id="tabAdmin" onclick="selectRole('ADMIN')" role="tab" aria-selected="true"
+                                class="role-tab role-tab-active">
+                            <i class="bi bi-person-gear"></i> Admin NOC
+                        </button>
+                        <button type="button" id="tabWorker" onclick="selectRole('WORKER')" role="tab" aria-selected="false"
+                                class="role-tab role-tab-idle">
+                            <i class="bi bi-person-badge"></i> Teknisi
+                        </button>
                     </div>
-                    <p class="text-[11px] text-slate-400 leading-normal">
-                        Token 6-digit RFC 6238 dinamis &amp; validasi tiket Work Order operasional aktif.
-                    </p>
-                </div>
 
-                <!-- Card 3: Geofencing Radius -->
-                <div class="p-3.5 rounded-xl bg-slate-900/50 border border-white/10 backdrop-blur-xl hover:border-emerald-500/40 transition-all duration-300 shadow-lg shadow-black/20">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/20 text-emerald-400 text-sm">
-                            <i class="bi bi-geo-alt-fill"></i>
-                        </span>
-                        <span class="text-xs font-bold text-slate-200">Spasial Radius &le; 30m</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-normal">
-                        Validasi perimeter GPS rumus Haversine (S-03). Akses ditolak jika jarak &gt; 30m.
-                    </p>
-                </div>
-
-                <!-- Card 4: ISO 27001 Standard -->
-                <div class="p-3.5 rounded-xl bg-slate-900/50 border border-white/10 backdrop-blur-xl hover:border-indigo-500/40 transition-all duration-300 shadow-lg shadow-black/20">
-                    <div class="flex items-center gap-2 mb-1.5">
-                        <span class="p-1.5 rounded-lg bg-indigo-950/60 border border-indigo-500/20 text-indigo-400 text-sm">
-                            <i class="bi bi-shield-shaded"></i>
-                        </span>
-                        <span class="text-xs font-bold text-slate-200">Standar ISO 27001</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-normal">
-                        Audit trail kriptografis anti-tamper, deteksi anomali F1-Score &ge; 90%, dan isolasi duress.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Live Status Footer (NOC / IoT Hardware) -->
-            <div class="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-400">
-                <div class="flex items-center gap-4">
-                    <div class="flex items-center gap-2">
-                        <span class="pulse-dot"></span>
-                        <span class="text-emerald-300 font-medium">Flask Server: ONLINE</span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
-                        <span class="text-cyan-300 font-medium">MQTT Relay: READY</span>
-                    </div>
-                </div>
-                <div class="font-mono text-[11px] text-slate-400">
-                    CAPSTONE DESIGN CD-1 &bull; CD-2
-                </div>
-            </div>
-        </div>
-
-        <!-- =========================================================
-             PANEL KANAN: FORMULIR AUTENTIKASI (ROLE SWITCHER & S-04)
-        ========================================================= -->
-        <div class="w-full lg:w-5/12 flex flex-col justify-center items-center p-6 sm:p-10 md:p-12 relative z-20">
-            
-            <!-- Login Card (Smooth Thin Border & Backdrop Blur) -->
-            <div class="w-full max-w-md bg-slate-900/60 backdrop-blur-xl border border-white/10 shadow-2xl rounded-2xl p-7 md:p-8 relative">
-                
-                <!-- SSL 256-BIT Dark Emerald Badge -->
-                <div class="flex items-center justify-between mb-5">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-                        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Pusat Autentikasi</span>
-                    </div>
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/20 text-emerald-400 text-[11px] font-mono font-semibold">
-                        <i class="bi bi-lock-fill"></i> SSL 256-BIT
-                    </span>
-                </div>
-
-                <!-- Title & Description -->
-                <h2 class="text-2xl font-bold text-white tracking-tight mb-1">
-                    Masuk ke Gerbang
-                </h2>
-                <p class="text-xs text-slate-400 mb-5">
-                    Akses terbatas sesuai Hak Istimewa Berbasis Peran (RBAC).
-                </p>
-
-                <!-- Role Switcher Tabs (Admin NOC vs Teknisi Lapangan) -->
-                <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950/70 border border-white/10 rounded-xl mb-5">
-                    <button type="button" id="tabAdmin" onclick="selectRole('ADMIN')"
-                            class="py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md border-0">
-                        <i class="bi bi-person-fill-gear"></i> Administrator NOC
-                    </button>
-                    <button type="button" id="tabWorker" onclick="selectRole('WORKER')"
-                            class="py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white border-0 bg-transparent">
-                        <i class="bi bi-person-badge"></i> Teknisi Lapangan
-                    </button>
-                </div>
-
-                <!-- Login Throttling Alert Banner (Spesifikasi S-04) -->
-                {% if is_locked %}
-                <div id="throttlingBanner" class="mb-5 p-3.5 rounded-xl bg-red-950/70 border border-red-500/40 text-red-200 text-xs shadow-lg animate-pulse">
-                    <div class="flex items-center gap-2 font-bold text-red-400 mb-1">
-                        <i class="bi bi-shield-x text-sm"></i>
-                        <span>AKSES DIBLOKIR SEMENTARA (SPESIFIKASI S-04)</span>
-                    </div>
-                    <div>Terdeteksi 3x percobaan login gagal. Demi keamanan Zero Trust, silakan tunggu:</div>
-                    <div class="mt-2 text-center text-lg font-mono font-extrabold text-red-300">
-                        <span id="countdownTimer">{{ seconds_left|default(60) }}</span> detik
-                    </div>
-                </div>
-                {% endif %}
-
-                <!-- Login Form -->
-                <form method="POST" action="{{ url_for('login') }}" id="loginForm" class="space-y-4">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-
-                    <!-- Username Input -->
-                    <div>
-                        <label for="usernameInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                            <span id="usernameLabelText">Username Admin NOC</span>
-                        </label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-sm">
-                                <i class="bi bi-person"></i>
-                            </span>
-                            <input type="text" name="username" id="usernameInput" required autofocus
-                                   class="w-full pl-10 pr-3 py-2.5 bg-slate-950/80 border border-slate-700/70 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 outline-none rounded-xl text-sm text-white placeholder-slate-500 transition-all font-mono"
-                                   placeholder="Contoh: admin">
+                    {% if is_locked %}
+                    <div id="throttlingBanner" role="alert" class="mt-5 flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">
+                        <i class="bi bi-lock-fill mt-0.5"></i>
+                        <div>
+                            <div class="font-medium">Akses dikunci sementara</div>
+                            <div class="text-red-700 dark:text-red-300">
+                                {{ max_failures|default(3) }}x gagal masuk. Coba lagi dalam
+                                <strong class="tabular-nums" id="countdownTimer">{{ seconds_left|default(60) }}</strong> detik.
+                            </div>
                         </div>
                     </div>
+                    {% endif %}
 
-                    <!-- Password Input with Toggle -->
-                    <div>
-                        <div class="flex items-center justify-between mb-1.5">
-                            <label for="passwordInput" class="block text-xs font-semibold text-slate-300">
-                                Kata Sandi (Password)
+                    <form method="POST" action="{{ url_for('login') }}" id="loginForm" class="mt-6 space-y-5">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                        <div>
+                            <label for="usernameInput" id="usernameLabelText" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
+                            <div class="relative">
+                                <i class="bi bi-person absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" name="username" id="usernameInput" required autofocus
+                                       autocomplete="username" autocapitalize="none" spellcheck="false"
+                                       class="field" placeholder="admin">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="passwordInput" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Kata sandi</label>
+                                <button type="button" onclick="openCredentialModal()"
+                                        class="text-sm font-medium text-brand-600 hover:text-brand-800 dark:text-sky-400 dark:hover:text-sky-300 py-1">
+                                    Lupa kata sandi?
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <i class="bi bi-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="password" name="password" id="passwordInput" required
+                                       autocomplete="current-password"
+                                       class="field !pr-11" placeholder="Masukkan kata sandi">
+                                <button type="button" onclick="togglePasswordVisibility()" aria-label="Tampilkan kata sandi"
+                                        class="absolute right-0 top-0 h-11 w-11 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+                                    <i class="bi bi-eye" id="eyeIcon"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <label class="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer">
+                                <input type="checkbox" name="remember" class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500 dark:border-slate-600 dark:bg-slate-800">
+                                Ingat saya
                             </label>
-                            <a href="javascript:void(0)" onclick="openCredentialModal()" class="text-[11px] text-cyan-400 hover:text-cyan-300 transition-colors">
-                                Lupa Kredensial?
-                            </a>
-                        </div>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-sm">
-                                <i class="bi bi-key"></i>
-                            </span>
-                            <input type="password" name="password" id="passwordInput" required
-                                   class="w-full pl-10 pr-10 py-2.5 bg-slate-950/80 border border-slate-700/70 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 outline-none rounded-xl text-sm text-white placeholder-slate-500 transition-all font-mono"
-                                   placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;">
-                            <button type="button" onclick="togglePasswordVisibility()" aria-label="Lihat Password"
-                                    class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-200 transition-colors">
-                                <i class="bi bi-eye" id="eyeIcon"></i>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Remember Device & Security Indicator -->
-                    <div class="flex items-center justify-between pt-1">
-                        <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
-                            <input type="checkbox" name="remember" class="w-3.5 h-3.5 rounded bg-slate-950 border-slate-700 text-cyan-500 focus:ring-0 focus:ring-offset-0">
-                            <span>Ingat perangkat ini</span>
-                        </label>
-                        <span class="text-[11px] text-slate-400 font-mono">
-                            {% if attempts_left is defined and attempts_left < 3 %}
-                                <span class="text-amber-400 font-bold">Sisa: {{ attempts_left }}x coba</span>
-                            {% else %}
-                                <span>Maks 3x Gagal (S-04)</span>
+                            {% if attempts_left is defined and max_failures is defined and attempts_left < max_failures %}
+                                <span class="text-xs font-medium text-amber-600 dark:text-amber-400">Sisa {{ attempts_left }}x percobaan</span>
                             {% endif %}
-                        </span>
-                    </div>
+                        </div>
 
-                    <!-- Submit Button -->
-                    <button type="submit" id="btnSubmitLogin"
-                            {% if is_locked %}disabled{% endif %}
-                            class="w-full py-3 px-4 mt-2 rounded-xl bg-gradient-to-r from-blue-600 via-sky-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white text-sm font-bold tracking-wide shadow-lg shadow-cyan-950/40 transition-all duration-200 flex items-center justify-center gap-2 border-0 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
-                        <span>MASUK KE SISTEM</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </button>
-                </form>
+                        <button type="submit" id="btnSubmitLogin" {% if is_locked %}disabled{% endif %}
+                                class="w-full h-11 rounded-lg bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white text-[15px] font-medium shadow-sm transition
+                                       focus:outline-none focus:ring-4 focus:ring-brand-500/25
+                                       dark:bg-sky-600 dark:hover:bg-sky-500
+                                       disabled:opacity-50 disabled:cursor-not-allowed">
+                            Masuk
+                        </button>
+                    </form>
 
-                <!-- Bottom Disclaimer -->
-                <div class="mt-6 pt-4 border-t border-white/10 text-center">
-                    <span class="text-[11px] text-slate-400 inline-flex items-center gap-1.5">
-                        <i class="bi bi-shield-check text-emerald-400"></i>
-                        Audit trail aktif &bull; Seluruh aktivitas dicatat sesuai ISO 27001
-                    </span>
+                    <p class="mt-8 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <i class="bi bi-shield-check text-emerald-600 dark:text-emerald-400"></i>
+                        Akses gerbang dilindungi verifikasi wajah, kode TOTP, dan lokasi GPS.
+                    </p>
                 </div>
             </div>
 
-        </div>
+            <footer class="text-xs text-slate-400 dark:text-slate-500">
+                &copy; 2026 BACS Enterprise &middot; Sistem Kontrol Akses Shelter BTS
+            </footer>
+        </main>
 
+        <!-- ================= KOLOM FOTO (desktop) ================= -->
+        <aside class="hidden lg:block p-4 pl-0">
+            <div class="relative h-full min-h-[560px] rounded-2xl overflow-hidden">
+                <img src="{{ url_for('static', filename='img/tower_bts.jpeg') }}" alt="Menara BTS"
+                     class="absolute inset-0 w-full h-full object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-[#0C2B4E]/90 via-[#0C2B4E]/25 to-transparent"></div>
+
+                <div class="absolute inset-x-0 bottom-0 p-10 xl:p-12 text-white">
+                    <h2 class="text-3xl xl:text-4xl font-semibold tracking-tight leading-tight max-w-md">
+                        Kontrol akses shelter BTS yang aman dan terpantau.
+                    </h2>
+                    <p class="mt-3 text-white/80 max-w-md">
+                        Setiap pintu shelter dibuka melalui verifikasi berlapis dan tercatat otomatis untuk tim NOC.
+                    </p>
+                    <ul class="mt-6 grid grid-cols-2 gap-x-6 gap-y-3 text-sm text-white/90 max-w-md">
+                        <li class="flex items-center gap-2"><i class="bi bi-person-bounding-box"></i> Verifikasi wajah</li>
+                        <li class="flex items-center gap-2"><i class="bi bi-key"></i> Kode TOTP 6 digit</li>
+                        <li class="flex items-center gap-2"><i class="bi bi-geo-alt"></i> Geofence GPS</li>
+                        <li class="flex items-center gap-2"><i class="bi bi-clipboard-check"></i> Surat perintah kerja</li>
+                    </ul>
+                </div>
+            </div>
+        </aside>
     </div>
 
-    <!-- MODAL LUPA KREDENSIAL (SOP RESMI) -->
-    <div id="credentialHelpModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-white/10 rounded-2xl max-w-md w-full p-6 text-slate-200 shadow-2xl relative">
-            <div class="flex items-center justify-between pb-3 border-b border-white/10 mb-4">
-                <h5 class="text-base font-bold text-white flex items-center gap-2">
-                    <i class="bi bi-info-circle text-cyan-400"></i> Prosedur Pemulihan Kredensial
-                </h5>
-                <button type="button" onclick="closeCredentialModal()" class="text-slate-400 hover:text-white text-lg">
+    <!-- Modal bantuan kata sandi -->
+    <div id="credentialHelpModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 p-4 dark:bg-black/60"
+         role="dialog" aria-modal="true" aria-labelledby="credentialHelpTitle" onclick="if (event.target === this) closeCredentialModal()">
+        <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900 dark:ring-1 dark:ring-slate-800">
+            <div class="flex items-start justify-between">
+                <h2 id="credentialHelpTitle" class="text-lg font-semibold text-slate-900 dark:text-white">Lupa kata sandi?</h2>
+                <button type="button" onclick="closeCredentialModal()" aria-label="Tutup"
+                        class="-mr-2 -mt-1 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
-            <div class="space-y-3 text-xs text-slate-300 leading-relaxed">
-                <p>Sesuai standar operasional <strong>Zero Trust &amp; ISO 27001</strong> pada BTS Access Control:</p>
-                <div class="p-3 bg-slate-950/60 rounded-xl border border-white/10">
-                    <div class="font-bold text-cyan-300 mb-1">Untuk Teknisi Lapangan:</div>
-                    <div>Harap hubungi <strong>Supervisor Operasi</strong> atau Administrator NOC untuk reset kata sandi dan registrasi ulang token 2FA TOTP.</div>
+            <div class="mt-4 space-y-4 text-sm text-slate-600 dark:text-slate-300">
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">Teknisi lapangan</div>
+                    <p class="mt-1">Hubungi supervisor operasi atau admin NOC untuk reset kata sandi atau aktivasi ulang token 2FA.</p>
                 </div>
-                <div class="p-3 bg-slate-950/60 rounded-xl border border-white/10">
-                    <div class="font-bold text-blue-300 mb-1">Untuk Administrator NOC:</div>
-                    <div>Jalankan script bootstrap lokal mesin: <code>python create_admin.py</code> melalui konsol server fisik BTS.</div>
+                <div>
+                    <div class="font-medium text-slate-900 dark:text-white">Administrator NOC</div>
+                    <p class="mt-1">Hubungi tim infrastruktur keamanan untuk pemulihan akun administrator.</p>
                 </div>
             </div>
-            <div class="mt-5 text-right">
-                <button type="button" onclick="closeCredentialModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-semibold transition-colors border-0">
-                    Tutup Panduan
+            <div class="mt-6 flex justify-end">
+                <button type="button" onclick="closeCredentialModal()"
+                        class="h-10 px-4 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium dark:bg-sky-600 dark:hover:bg-sky-500">
+                    Mengerti
                 </button>
             </div>
         </div>
     </div>
 
     <script>
-    // Role Switcher Interaction
-    function selectRole(role) {
-        const tabAdmin = document.getElementById('tabAdmin');
-        const tabWorker = document.getElementById('tabWorker');
-        const labelText = document.getElementById('usernameLabelText');
-        const inputField = document.getElementById('usernameInput');
+        (function () {
+            var btn = document.getElementById('loginThemeToggle');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                var dark = !document.documentElement.classList.contains('dark');
+                document.documentElement.classList.toggle('dark', dark);
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+                try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch (e) {}
+            });
+        })();
 
-        if (role === 'ADMIN') {
-            tabAdmin.className = "py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md border-0";
-            tabWorker.className = "py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white border-0 bg-transparent";
-            labelText.textContent = "Username Administrator NOC";
-            inputField.placeholder = "Contoh: admin";
-        } else {
-            tabWorker.className = "py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md border-0";
-            tabAdmin.className = "py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 text-slate-400 hover:text-white border-0 bg-transparent";
-            labelText.textContent = "ID Teknisi Lapangan / NIK";
-            inputField.placeholder = "Contoh: TECH-001";
+        let currentRole = 'ADMIN';
+
+        function selectRole(role) {
+            currentRole = role;
+            const isAdmin = role === 'ADMIN';
+            const tabAdmin = document.getElementById('tabAdmin');
+            const tabWorker = document.getElementById('tabWorker');
+            const usernameInput = document.getElementById('usernameInput');
+
+            tabAdmin.className = 'role-tab ' + (isAdmin ? 'role-tab-active' : 'role-tab-idle');
+            tabWorker.className = 'role-tab ' + (isAdmin ? 'role-tab-idle' : 'role-tab-active');
+            tabAdmin.setAttribute('aria-selected', String(isAdmin));
+            tabWorker.setAttribute('aria-selected', String(!isAdmin));
+
+            document.getElementById('usernameLabelText').textContent = isAdmin ? 'Username' : 'ID teknisi atau username';
+            usernameInput.placeholder = isAdmin ? 'admin' : 'TECH-001';
+            usernameInput.focus();
         }
-    }
 
-    // Show/Hide Password
-    function togglePasswordVisibility() {
-        const pwdInput = document.getElementById('passwordInput');
-        const eyeIcon = document.getElementById('eyeIcon');
-        if (pwdInput.type === 'password') {
-            pwdInput.type = 'text';
-            eyeIcon.className = 'bi bi-eye-slash';
-        } else {
-            pwdInput.type = 'password';
-            eyeIcon.className = 'bi bi-eye';
+        function togglePasswordVisibility() {
+            const pwd = document.getElementById('passwordInput');
+            const icon = document.getElementById('eyeIcon');
+            const show = pwd.type === 'password';
+            pwd.type = show ? 'text' : 'password';
+            icon.className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
         }
-    }
 
-    // Credential Help Modal
-    function openCredentialModal() {
-        document.getElementById('credentialHelpModal').classList.remove('hidden');
-    }
-    function closeCredentialModal() {
-        document.getElementById('credentialHelpModal').classList.add('hidden');
-    }
+        function openCredentialModal() {
+            const m = document.getElementById('credentialHelpModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
 
-    // Live Countdown Timer for Lockout (S-04)
-    (function() {
-        const countdownEl = document.getElementById('countdownTimer');
+        function closeCredentialModal() {
+            const m = document.getElementById('credentialHelpModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeCredentialModal();
+        });
+
+        {% if is_locked %}
+        let secondsLeft = parseInt("{{ seconds_left|default(60) }}", 10) || 60;
+        const countdownTimerEl = document.getElementById('countdownTimer');
         const submitBtn = document.getElementById('btnSubmitLogin');
-        if (!countdownEl) return;
-
-        let seconds = parseInt(countdownEl.textContent.trim(), 10) || 60;
-        const interval = setInterval(function() {
-            seconds--;
-            if (seconds <= 0) {
+        const interval = setInterval(function () {
+            secondsLeft--;
+            if (countdownTimerEl) countdownTimerEl.textContent = secondsLeft;
+            if (secondsLeft <= 0) {
                 clearInterval(interval);
-                countdownEl.textContent = '0';
                 const banner = document.getElementById('throttlingBanner');
-                if (banner) {
-                    banner.classList.remove('bg-red-950/70', 'border-red-500/40');
-                    banner.classList.add('bg-emerald-950/70', 'border-emerald-500/30');
-                    banner.innerHTML = '<div class="text-emerald-300 font-bold text-center py-1">Kunci dibuka kembali. Anda dapat mencoba login sekarang.</div>';
-                }
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                }
-            } else {
-                countdownEl.textContent = seconds;
+                if (banner) banner.style.display = 'none';
+                if (submitBtn) submitBtn.disabled = false;
             }
         }, 1000);
-    })();
+        {% endif %}
     </script>
 </body>
 </html>
